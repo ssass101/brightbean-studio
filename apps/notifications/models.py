@@ -26,6 +26,38 @@ class EventType(models.TextChoices):
     CLIENT_PORTAL_FIRST_LOGIN = "client_portal_first_login", "Client entered the portal for the first time"
 
 
+# Events that put the ball in your court, shown above the rest.
+#
+# The split is by volume, not by how many types fall on each side: a healthy
+# week publishes dozens of posts, and every one of them files a "published"
+# notice. Those were burying the handful of things that actually needed doing,
+# so you had to read the whole list to find them.
+#
+# Sergio's own grouping: anything the client did (approved, rejected, asked for
+# changes, asked to hold, connected accounts, first login), anything that broke
+# (failed publish, disconnected account), and an approval that has gone unanswered
+# long enough to be chased. A comment mention is relevant but can wait.
+ACTION_REQUIRED_EVENTS = frozenset(
+    {
+        # Something broke.
+        EventType.POST_FAILED,
+        EventType.SOCIAL_ACCOUNT_DISCONNECTED,
+        # The client moved — each of these hands work back to you.
+        EventType.POST_APPROVED,
+        EventType.POST_REJECTED,
+        EventType.POST_CHANGES_REQUESTED,
+        EventType.APPROVAL_HOLD_REQUESTED,
+        EventType.CLIENT_CONNECTED_ACCOUNTS,
+        EventType.CLIENT_PORTAL_FIRST_LOGIN,
+        # Someone is waiting on an approval.
+        EventType.POST_SUBMITTED,
+        EventType.CLIENT_APPROVAL_REQUESTED,
+        EventType.APPROVAL_REMINDER,
+        EventType.APPROVAL_STALLED,
+    }
+)
+
+
 class Channel(models.TextChoices):
     IN_APP = "in_app", "In-App"
     EMAIL = "email", "Email"
@@ -80,6 +112,11 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.title} → {self.user}"
+
+    @property
+    def needs_action(self):
+        """True when this one puts the ball in your court (ACTION_REQUIRED_EVENTS)."""
+        return self.event_type in ACTION_REQUIRED_EVENTS
 
 
 class NotificationPreference(models.Model):

@@ -1,10 +1,12 @@
 from django.contrib.auth.decorators import login_required
+from django.db.models import Case, IntegerField, Value, When
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from .models import (
+    ACTION_REQUIRED_EVENTS,
     Channel,
     EventType,
     Notification,
@@ -19,16 +21,28 @@ def notification_drawer(request):
     """HTMX partial: renders the 50 most recent notifications for the drawer."""
     # select_related: cada fila muestra el nombre del cliente, y sin esto son
     # 50 queries extra al abrir la campana.
-    notifications = (
+    #
+    # Mismo orden que la página: primero lo que pide acción tuya. En un panel
+    # de 50 filas importa todavía más, porque no hay paginación donde buscar.
+    notifications = list(
         Notification.objects.filter(user=request.user)
         .select_related("workspace")
-        .order_by("-created_at")[:50]
+        .annotate(
+            _needs_action=Case(
+                When(event_type__in=list(ACTION_REQUIRED_EVENTS), then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        .order_by("_needs_action", "-created_at")[:50]
     )
     return render(
         request,
         "notifications/partials/drawer.html",
         {
             "notifications": notifications,
+            "action_items": [n for n in notifications if n.needs_action],
+            "news_items": [n for n in notifications if not n.needs_action],
         },
     )
 
@@ -81,17 +95,34 @@ def notification_list(request):
         # abierto obligaría a entrar a los 20 para enterarse de que algo falló.
         qs = qs.filter(workspace_id=workspace_id)
 
+    # Lo que pide acción tuya va primero, y se ordena en la consulta —no al
+    # armar la página— para que no quede una urgente escondida en la página 2
+    # solo por ser más vieja que treinta avisos de "se publicó bien".
+    qs = qs.annotate(
+        _needs_action=Case(
+            When(event_type__in=list(ACTION_REQUIRED_EVENTS), then=Value(0)),
+            default=Value(1),
+            output_field=IntegerField(),
+        )
+    ).order_by("_needs_action", "-created_at")
+
     # Pagination
     page = int(request.GET.get("page", 1))
     per_page = 30
     offset = (page - 1) * per_page
-    notifications = qs[offset : offset + per_page]
+    notifications = list(qs[offset : offset + per_page])
     total = qs.count()
     has_next = total > offset + per_page
     has_prev = page > 1
 
+    # Partidas en dos para que la plantilla dibuje un encabezado por grupo.
+    action_items = [n for n in notifications if n.needs_action]
+    news_items = [n for n in notifications if not n.needs_action]
+
     context = {
         "notifications": notifications,
+        "action_items": action_items,
+        "news_items": news_items,
         "event_types": EventType.choices,
         "selected_event_type": event_type,
         "selected_read_status": read_status,

@@ -3,6 +3,18 @@
 
 {% block page_title %}Notifications{% endblock %}
 
+{% block extra_head %}
+<style>
+    /* Las que piden acción llevan un filo ámbar a la izquierda; las novedades
+       van apagadas hasta que pasás el mouse. El objetivo es que la diferencia
+       se note sin leer: antes había que recorrer toda la lista para encontrar
+       las tres cosas que importaban entre treinta "se publicó bien". */
+    .notif-action-group > div { border-left: 3px solid #F59E0B; }
+    .notif-news-group > div { border-left: 3px solid transparent; opacity: 0.72; }
+    .notif-news-group > div:hover { opacity: 1; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="">
 
