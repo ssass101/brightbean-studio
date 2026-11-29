@@ -16,6 +16,7 @@ import hashlib
 import hmac
 import json
 import logging
+import uuid
 from datetime import timedelta
 
 from django.conf import settings
@@ -143,12 +144,28 @@ NON_CRITICAL_EVENTS = {
 }
 
 
+def _coerce_uuid(value):
+    """A UUID from whatever a caller had, or None when it isn't one.
+
+    Returns None rather than raising: a malformed id in a payload should cost
+    the row its client label, never the notification itself.
+    """
+    if value is None or isinstance(value, uuid.UUID):
+        return value
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, AttributeError, TypeError):
+        logger.warning("Ignoring unusable workspace_id in notification data: %r", value)
+        return None
+
+
 def notify(
     user,
     event_type: str,
     title: str,
     body: str = "",
     data: dict | None = None,
+    workspace=None,
 ) -> Notification | None:
     """Create a notification and dispatch to enabled channels.
 
@@ -159,6 +176,12 @@ def notify(
     4. Creates NotificationDelivery records for each enabled channel.
     5. Dispatches immediately (in-app is a DB write, email/webhook are async-safe).
 
+    ``workspace`` is which client the notification is about; it labels and
+    filters the row in a bell that stays global across every client. Leave it
+    out for events that belong to the person rather than to a client. Callers
+    that already put ``workspace_id`` in ``data`` need no change — it is picked
+    up from there.
+
     Returns the created Notification, or None if the user or event_type is invalid.
     """
     if not user or not user.is_active:
@@ -168,12 +191,25 @@ def notify(
         logger.warning("Unknown event_type: %s", event_type)
         return None
 
+    data = data or {}
+    # Callers that predate the field pass the id inside data. Assign the id
+    # directly rather than fetching the Workspace: this runs on every
+    # notification and the row only needs the foreign key.
+    if workspace is not None:
+        workspace_id = workspace.id
+    else:
+        # Coerced because JSON only has strings: Django writes a str id fine,
+        # but leaves the in-memory instance holding one, so the object you get
+        # back compares unequal to the UUID every other caller works with.
+        workspace_id = _coerce_uuid(data.get("workspace_id"))
+
     notification = Notification.objects.create(
         user=user,
+        workspace_id=workspace_id,
         event_type=event_type,
         title=title,
         body=body,
-        data=data or {},
+        data=data,
     )
 
     channels_to_dispatch = _resolve_channels(user, event_type)

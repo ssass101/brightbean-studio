@@ -1111,6 +1111,8 @@ class PublishEngine:
                     "post_id": str(platform_post.post_id),
                     "platform_post_id": str(platform_post.id),
                     "platform": platform_post.social_account.platform,
+                    # Labels the row in the bell with the client it belongs to.
+                    "workspace_id": str(platform_post.post.workspace_id),
                 },
             )
         except Exception:

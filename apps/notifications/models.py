@@ -45,6 +45,21 @@ class Notification(models.Model):
         on_delete=models.CASCADE,
         related_name="notifications",
     )
+    # Which client this is about. The bell is global — one person here runs
+    # ~20 client accounts, and hiding an alert because another client is open
+    # would mean opening all twenty to find out something broke — so the
+    # workspace labels and filters the row rather than gating it.
+    #
+    # Nullable on purpose: some events belong to the person, not to a client
+    # (account security, billing), and rows written before this field existed
+    # have nothing to point at.
+    workspace = models.ForeignKey(
+        "workspaces.Workspace",
+        on_delete=models.CASCADE,
+        related_name="notifications",
+        null=True,
+        blank=True,
+    )
     event_type = models.CharField(max_length=50, choices=EventType.choices, db_index=True)
     title = models.CharField(max_length=255)
     body = models.TextField(blank=True, default="")
@@ -59,6 +74,8 @@ class Notification(models.Model):
         indexes = [
             models.Index(fields=["user", "-created_at"]),
             models.Index(fields=["user", "is_read", "-created_at"]),
+            # Filtering the bell by client.
+            models.Index(fields=["user", "workspace", "-created_at"]),
         ]
 
     def __str__(self):

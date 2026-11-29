@@ -187,7 +187,13 @@ def create_portal_session(request, user, workspace):
 
 
 def _notify_team_of_first_client_login(client_user, workspace):
-    """Avisa a owner + admins del workspace que el cliente entró al portal por primera vez."""
+    """Avisa al equipo del workspace que el cliente entró al portal por primera vez.
+
+    OWNER y MANAGER: no existe un rol ADMIN acá — el primer intento lo nombraba
+    así y la llamada moría con AttributeError dentro del try/except de quien la
+    invoca, de modo que el aviso no salía nunca y nada lo delataba salvo una
+    línea en el log.
+    """
     from apps.members.models import WorkspaceMembership
     from apps.notifications.engine import notify
     from apps.notifications.models import EventType
@@ -196,7 +202,7 @@ def _notify_team_of_first_client_login(client_user, workspace):
         workspace=workspace,
         workspace_role__in=[
             WorkspaceMembership.WorkspaceRole.OWNER,
-            WorkspaceMembership.WorkspaceRole.ADMIN,
+            WorkspaceMembership.WorkspaceRole.MANAGER,
         ],
     ).select_related("user")
 
@@ -211,6 +217,7 @@ def _notify_team_of_first_client_login(client_user, workspace):
                 "workspace_id": str(workspace.id),
                 "client_user_id": str(client_user.pk),
             },
+            workspace=workspace,
         )
 
 

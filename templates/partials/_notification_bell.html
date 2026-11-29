@@ -1,0 +1,23 @@
+{% comment %}
+Global notification bell.
+
+Lives in the sidebar footer beside the avatar, not in the client nav above it:
+the alerts span every client this person runs, and sitting inside one client's
+menu read as if it only showed that client's. Each row carries its client's
+name instead (see apps/notifications/views.py).
+
+Included twice — expanded and collapsed sidebar — so the badge keeps its own
+unread count in both.
+{% endcomment %}
+<a href="{% url 'notifications:list' %}"
+   class="relative w-7 h-7 flex items-center justify-center rounded-md transition-colors cursor-pointer flex-shrink-0
+          {% if request.resolver_match.app_name == 'notifications' %}text-stone-700 bg-stone-100{% else %}text-stone-400 hover:text-stone-600 hover:bg-stone-100{% endif %}"
+   title="Notificaciones de todos los clientes{% if sidebar_unread_notifications %} — {{ sidebar_unread_notifications }} sin leer{% endif %}">
+    <svg width="17" height="17" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>
+    </svg>
+    {% if sidebar_unread_notifications %}
+    <span class="absolute -top-0.5 -right-0.5 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold leading-[15px] text-center text-white"
+          style="background: var(--primary);">{{ sidebar_unread_notifications }}</span>
+    {% endif %}
+</a>

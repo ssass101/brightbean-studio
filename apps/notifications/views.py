@@ -17,7 +17,13 @@ from .models import (
 @require_GET
 def notification_drawer(request):
     """HTMX partial: renders the 50 most recent notifications for the drawer."""
-    notifications = Notification.objects.filter(user=request.user).order_by("-created_at")[:50]
+    # select_related: cada fila muestra el nombre del cliente, y sin esto son
+    # 50 queries extra al abrir la campana.
+    notifications = (
+        Notification.objects.filter(user=request.user)
+        .select_related("workspace")
+        .order_by("-created_at")[:50]
+    )
     return render(
         request,
         "notifications/partials/drawer.html",
@@ -27,17 +33,41 @@ def notification_drawer(request):
     )
 
 
+def _workspaces_with_notifications(user):
+    """Clients this person actually has notifications from, by name.
+
+    Drives the client filter. Built from the notifications themselves rather
+    than from the person's memberships so the dropdown never offers a client
+    that would return an empty list.
+    """
+    from apps.workspaces.models import Workspace
+
+    ids = (
+        Notification.objects.filter(user=user, workspace__isnull=False)
+        .values_list("workspace_id", flat=True)
+        .distinct()
+    )
+    return Workspace.objects.filter(id__in=list(ids)).order_by("name").values("id", "name")
+
+
 @login_required
 @require_GET
 def notification_list(request):
     """Full notification history page with filtering."""
     event_type = request.GET.get("event_type", "")
     read_status = request.GET.get("read_status", "")
+    workspace_id = request.GET.get("workspace", "")
 
     # Los mensajes de redes (DMs, SLA) viven en Bandeja social, no en la
     # campana — se excluyen para no duplicar.
     INBOX_EVENTS = ["new_inbox_message", "inbox_sla_overdue"]
-    qs = Notification.objects.filter(user=request.user).exclude(event_type__in=INBOX_EVENTS)
+    qs = (
+        Notification.objects.filter(user=request.user)
+        .exclude(event_type__in=INBOX_EVENTS)
+        # Cada fila muestra de qué cliente es, así que la traemos con la
+        # notificación en vez de una query por fila.
+        .select_related("workspace")
+    )
 
     if event_type:
         qs = qs.filter(event_type=event_type)
@@ -45,6 +75,11 @@ def notification_list(request):
         qs = qs.filter(is_read=True)
     elif read_status == "unread":
         qs = qs.filter(is_read=False)
+    if workspace_id:
+        # El filtro por cliente es opt-in: la campana es global porque quien la
+        # usa lleva ~20 cuentas y esconder un aviso por tener otro cliente
+        # abierto obligaría a entrar a los 20 para enterarse de que algo falló.
+        qs = qs.filter(workspace_id=workspace_id)
 
     # Pagination
     page = int(request.GET.get("page", 1))
@@ -60,6 +95,11 @@ def notification_list(request):
         "event_types": EventType.choices,
         "selected_event_type": event_type,
         "selected_read_status": read_status,
+        "selected_workspace": workspace_id,
+        # Solo los clientes que realmente aparecen en las notificaciones de
+        # esta persona: listar los 20 del workspace llenaría el desplegable de
+        # opciones que no filtran nada.
+        "workspaces": _workspaces_with_notifications(request.user),
         "page": page,
         "has_next": has_next,
         "has_prev": has_prev,

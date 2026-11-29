@@ -71,7 +71,14 @@
                 </div>
                 {% endif %}
             </div>
-            <div class="flex items-center gap-3 mt-1.5">
+            <div class="flex items-center gap-3 mt-1.5 flex-wrap">
+                {% if n.workspace %}
+                {% comment %}La campana es global: sin el nombre del cliente no sabés a cuál de las ~20 cuentas corresponde el aviso.{% endcomment %}
+                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 max-w-[180px]">
+                    <svg class="w-2.5 h-2.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                    <span class="truncate">{{ n.workspace.name }}</span>
+                </span>
+                {% endif %}
                 <span class="text-[11px] text-stone-400 font-medium tabular-nums">hace {{ n.created_at|timesince }}</span>
                 <span class="text-[10px] font-semibold uppercase tracking-wider text-stone-400">{{ n.get_event_type_display }}</span>
                 {% if not n.is_read %}
@@ -97,8 +104,8 @@
     <div class="flex items-center gap-2">
         {% if has_prev %}
         <a
-            href="?page={{ page|add:"-1" }}{% if selected_event_type %}&event_type={{ selected_event_type }}{% endif %}{% if selected_read_status %}&read_status={{ selected_read_status }}{% endif %}"
-            hx-get="{% url 'notifications:list' %}?page={{ page|add:"-1" }}{% if selected_event_type %}&event_type={{ selected_event_type }}{% endif %}{% if selected_read_status %}&read_status={{ selected_read_status }}{% endif %}"
+            href="?page={{ page|add:"-1" }}{% if selected_event_type %}&event_type={{ selected_event_type }}{% endif %}{% if selected_read_status %}&read_status={{ selected_read_status }}{% endif %}{% if selected_workspace %}&workspace={{ selected_workspace }}{% endif %}"
+            hx-get="{% url 'notifications:list' %}?page={{ page|add:"-1" }}{% if selected_event_type %}&event_type={{ selected_event_type }}{% endif %}{% if selected_read_status %}&read_status={{ selected_read_status }}{% endif %}{% if selected_workspace %}&workspace={{ selected_workspace }}{% endif %}"
             hx-target="#notification-history-list"
             hx-swap="innerHTML"
             class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-stone-600 bg-white border border-stone-200 rounded-full hover:border-stone-300 hover:bg-stone-50 transition-all duration-150"
@@ -110,8 +117,8 @@
         <span class="text-xs text-stone-400 font-medium tabular-nums px-1">Página {{ page }}</span>
         {% if has_next %}
         <a
-            href="?page={{ page|add:"1" }}{% if selected_event_type %}&event_type={{ selected_event_type }}{% endif %}{% if selected_read_status %}&read_status={{ selected_read_status }}{% endif %}"
-            hx-get="{% url 'notifications:list' %}?page={{ page|add:"1" }}{% if selected_event_type %}&event_type={{ selected_event_type }}{% endif %}{% if selected_read_status %}&read_status={{ selected_read_status }}{% endif %}"
+            href="?page={{ page|add:"1" }}{% if selected_event_type %}&event_type={{ selected_event_type }}{% endif %}{% if selected_read_status %}&read_status={{ selected_read_status }}{% endif %}{% if selected_workspace %}&workspace={{ selected_workspace }}{% endif %}"
+            hx-get="{% url 'notifications:list' %}?page={{ page|add:"1" }}{% if selected_event_type %}&event_type={{ selected_event_type }}{% endif %}{% if selected_read_status %}&read_status={{ selected_read_status }}{% endif %}{% if selected_workspace %}&workspace={{ selected_workspace }}{% endif %}"
             hx-target="#notification-history-list"
             hx-swap="innerHTML"
             class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-stone-600 bg-white border border-stone-200 rounded-full hover:border-stone-300 hover:bg-stone-50 transition-all duration-150"
@@ -131,7 +138,7 @@
     </div>
     <p class="text-sm font-semibold text-stone-600">Sin notificaciones</p>
     <p class="text-xs text-stone-400 mt-1 max-w-[240px] text-center leading-relaxed">
-        {% if selected_event_type or selected_read_status %}
+        {% if selected_event_type or selected_read_status or selected_workspace %}
         Ninguna notificación coincide con los filtros. Probá ajustarlos.
         {% else %}
         Cuando pasen cosas en tus espacios de trabajo, las vas a ver acá.
