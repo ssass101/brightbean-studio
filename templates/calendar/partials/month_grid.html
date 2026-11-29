@@ -114,8 +114,9 @@ Enhanced with: holidays, custom events, category colors, recurring badges.
                                 </span>
                                 {% endfor %}
                             </span>
-                            {% if card.effective_at %}
-                            <span class="cal-card-time">{{ card.effective_at|time:"H:i" }}</span>
+                            {% if card.local_time %}
+                            {% comment %}local_time, not effective_at: TIME_ZONE is UTC and nothing activates the workspace zone, so the filter would print 14:00 for a post set at 11:00 in Buenos Aires.{% endcomment %}
+                            <span class="cal-card-time">{{ card.local_time|time:"H:i" }}</span>
                             {% endif %}
                         </div>
 

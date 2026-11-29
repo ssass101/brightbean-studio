@@ -961,12 +961,13 @@ class CalendarCard:
     get the space instead.
     """
 
-    def __init__(self, platform_posts):
+    def __init__(self, platform_posts, display_tz=None):
         # Stable order: platform name, so the icon row doesn't reshuffle
         # between renders of the same card.
         self.platform_posts = sorted(platform_posts, key=lambda pp: pp.social_account.platform)
         self.first = self.platform_posts[0]
         self.post = self.first.post
+        self.display_tz = display_tz
 
     # -- identity / links -------------------------------------------------
     @property
@@ -1026,6 +1027,21 @@ class CalendarCard:
     @property
     def effective_at(self):
         return self.first.effective_at
+
+    @property
+    def local_time(self):
+        """The scheduled instant in the calendar's display timezone.
+
+        TIME_ZONE is UTC and nothing in the request activates the workspace's
+        zone, so a template filter formats whatever it is handed in UTC — a
+        post set for 11:00 in Buenos Aires rendered as 14:00. The week and day
+        grids already convert before rendering; this does the same for the
+        month card.
+        """
+        at = self.first.effective_at
+        if at is None or self.display_tz is None:
+            return at
+        return at.astimezone(self.display_tz)
 
     @property
     def first_media(self):
@@ -1097,12 +1113,12 @@ class CalendarCard:
         return self.first.id if len(self.platform_posts) == 1 else ""
 
 
-def _group_cards_by_post(platform_posts):
+def _group_cards_by_post(platform_posts, display_tz=None):
     """Collapse ``platform_posts`` into one :class:`CalendarCard` per Post."""
     by_post = defaultdict(list)
     for pp in platform_posts:
         by_post[pp.post_id].append(pp)
-    cards = [CalendarCard(pps) for pps in by_post.values()]
+    cards = [CalendarCard(pps, display_tz=display_tz) for pps in by_post.values()]
     # Timed cards first, in time order; undated ones trail behind.
     cards.sort(key=lambda c: (c.effective_at is None, c.effective_at))
     return cards
@@ -1148,7 +1164,7 @@ def _month_view_data(request, workspace, target_date, context):
     for pp in platform_posts:
         if pp.effective_at:
             raw_by_date[pp.effective_at.astimezone(display_tz).date()].append(pp)
-    posts_by_date = {day_: _group_cards_by_post(pps) for day_, pps in raw_by_date.items()}
+    posts_by_date = {day_: _group_cards_by_post(pps, display_tz) for day_, pps in raw_by_date.items()}
 
     # Holiday overlay
     holidays_by_date = {}
