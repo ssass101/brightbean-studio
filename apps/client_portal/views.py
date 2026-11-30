@@ -1,5 +1,6 @@
 """Views for the Client Portal (F-1.4)."""
 
+import logging
 from collections import defaultdict
 
 from django.db.models import F, Prefetch
@@ -15,6 +16,8 @@ from apps.members.models import WorkspaceMembership
 
 from .decorators import portal_auth_required
 from .services import consume_magic_link, create_portal_session, peek_magic_link
+
+logger = logging.getLogger(__name__)
 
 
 def _portal_response(post_id, action, *, tone, title, body=""):
@@ -70,6 +73,26 @@ def magic_link_entry(request, token):
 def magic_link_expired(request):
     """Show page for expired or invalid magic links."""
     return render(request, "client_portal/magic_link_expired.html")
+
+
+def csrf_failure(request, reason=""):
+    """Reemplaza el 'Prohibido (403)' de Django cuando falla la verificación.
+
+    Quien lo ve suele ser un cliente entrando por un magic link: no tiene
+    sesión, no sabe qué es CSRF y la página por defecto lo deja sin salida.
+    Esta dice qué hacer —volver a abrir el link del correo— y, si venía del
+    portal, le deja el botón para reintentar.
+
+    El motivo se registra para que el equipo lo encuentre en los logs; al
+    cliente no se le muestra, porque no le sirve de nada.
+    """
+    logger.warning("CSRF rechazado en %s: %s", request.path, reason)
+    return render(
+        request,
+        "client_portal/csrf_failure.html",
+        {"is_portal": request.path.startswith("/portal/")},
+        status=403,
+    )
 
 
 # ---------------------------------------------------------------------------

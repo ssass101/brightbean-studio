@@ -1,0 +1,52 @@
+{% load static %}
+{% comment %}
+Reemplaza el "Prohibido (403)" de Django. Quien lo ve casi siempre es un
+cliente entrando por un magic link desde su correo: no tiene sesión, no sabe
+qué es CSRF y la página por defecto lo deja sin salida.
+{% endcomment %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>No pudimos abrir tu sesión</title>
+    <link rel="icon" href="{% static 'favicon/favicon.ico' %}" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="{% static 'favicon/favicon.svg' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'favicon/apple-touch-icon.png' %}">
+    <link rel="stylesheet" href="{% static 'css/dist/styles.css' %}">
+</head>
+<body class="min-h-screen flex items-center justify-center px-4" style="background: var(--surface-1); font-family: var(--font-body);">
+    <div class="w-full max-w-sm text-center">
+        <div class="rounded-2xl border p-8" style="background: var(--surface-0); border-color: var(--border); box-shadow: var(--shadow-lg);">
+            <div class="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center mb-5" style="background: var(--warning-50);">
+                <svg class="w-7 h-7" style="color: var(--warning-500);" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16 15v-1a4 4 0 00-8 0v1m8 0H8m8 0a2 2 0 012 2v3a2 2 0 01-2 2H8a2 2 0 01-2-2v-3a2 2 0 012-2"/></svg>
+            </div>
+
+            <h1 class="text-lg font-bold tracking-tight mb-2" style="color: var(--text-primary); font-family: var(--font-display);">
+                No pudimos abrir tu sesión
+            </h1>
+            <p class="text-sm leading-relaxed mb-6" style="color: var(--text-secondary);">
+                {% if is_portal %}
+                Suele pasar cuando la página estuvo abierta un buen rato o el navegador bloquea cookies.
+                {% else %}
+                La página estuvo abierta demasiado tiempo y el formulario venció.
+                {% endif %}
+            </p>
+
+            <div class="rounded-xl p-4 text-left" style="background: var(--surface-1); border: 1px solid var(--border);">
+                <p class="text-[0.8125rem] font-semibold mb-2" style="color: var(--text-primary);">Qué podés hacer</p>
+                <ol class="text-[0.75rem] space-y-1.5 list-decimal list-inside" style="color: var(--text-tertiary);">
+                    {% if is_portal %}
+                    <li>Volvé a tu correo y abrí otra vez el enlace que te enviamos.</li>
+                    <li>Si vuelve a fallar, probá con otro navegador o una ventana de incógnito.</li>
+                    <li>Si sigue sin andar, escribile a tu contacto en la agencia.</li>
+                    {% else %}
+                    <li>Volvé atrás y recargá la página.</li>
+                    <li>Si vuelve a fallar, cerrá sesión y volvé a entrar.</li>
+                    {% endif %}
+                </ol>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
