@@ -25,8 +25,7 @@ already-approved posts get "Put on hold"; held posts show their state.
         {% if post.caption %}
         <div>
             <p class="text-[0.9375rem] leading-relaxed text-stone-800 whitespace-pre-wrap" :class="open ? '' : 'line-clamp-3'">{{ post.caption }}</p>
-            {# "Ver más / Ver menos" para expandir captions largas. Solo aparece
-               si realmente hay texto cortado; usamos scrollHeight vs clientHeight. #}
+            {% comment %}"Ver más / Ver menos" para captions largas. Solo aparece si de verdad hay texto cortado: scrollHeight vs clientHeight.{% endcomment %}
             <button type="button" @click="open = !open"
                     x-show="open || $el.previousElementSibling.scrollHeight > $el.previousElementSibling.clientHeight + 2"
                     class="mt-1 text-[0.8125rem] font-semibold text-stone-500 hover:text-stone-800">
@@ -38,19 +37,22 @@ already-approved posts get "Put on hold"; held posts show their state.
         {% with media=post.media_attachments.all %}
         {% if media %}
         {% if media|length == 1 %}
-        {# Un solo item: foto grande o video con controles #}
-        <div class="mt-3 max-w-md">
+        {% comment %}Un solo item: foto grande o video con controles. Nada se recorta acá — el cliente aprueba lo que ve, así que tiene que ver la pieza entera.{% endcomment %}
+        <div class="mt-3 max-w-lg">
             {% for pm in media %}
             {% if pm.media_asset.media_type == 'video' and pm.media_asset.file %}
-            {# Video: reproductor nativo con controles para que el cliente pueda verlo antes de aprobar #}
+            {% comment %}Video: reproductor nativo con controles para que el cliente pueda verlo antes de aprobar{% endcomment %}
             <video src="{{ pm.media_asset.file.url }}"
                    {% if pm.media_asset.thumbnail %}poster="{{ pm.media_asset.thumbnail.url }}"{% endif %}
                    controls playsinline preload="metadata"
                    class="w-full rounded-xl border border-stone-200 bg-black"
-                   style="max-height: 70vh;"></video>
+                   style="max-height: min(58vh, 500px);"></video>
             {% elif pm.media_asset.file %}
+            {% comment %}object-contain y tope de alto: con object-cover un 9:16 se comía la mitad del reel, y sin tope una pieza alta empujaba los botones de aprobar fuera de la pantalla.{% endcomment %}
+            {% comment %}w-auto, no w-full: estirada al ancho de la tarjeta y después limitada por el alto, una pieza vertical quedaba con franjas a los costados. Así toma su proporción real y no sobra nada.{% endcomment %}
             <img src="{{ pm.media_asset.file.url }}" alt=""
-                 class="w-full rounded-xl object-cover border border-stone-200">
+                 class="rounded-xl border border-stone-200 mx-auto block"
+                 style="max-width: 100%; max-height: min(58vh, 500px); width: auto; height: auto;">
             {% else %}
             <div class="w-full aspect-[4/5] rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-center text-stone-300">
                 <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
@@ -59,9 +61,27 @@ already-approved posts get "Put on hold"; held posts show their state.
             {% endfor %}
         </div>
         {% else %}
-        {# Carrusel real estilo Instagram: una pieza grande a la vez + flechas + indicador N/total + puntitos #}
-        <div class="mt-3 max-w-md" x-data="{ idx: 0, total: {{ media|length }} }">
-            <div class="relative rounded-xl overflow-hidden border border-stone-200 bg-black" style="aspect-ratio: 1/1;">
+        {% comment %}
+        Carrusel estilo Instagram: una pieza grande a la vez + flechas + indicador N/total + puntitos.
+
+        Alto fijo con object-contain, no un cuadrado con object-cover. La caja
+        cuadrada recortaba cualquier pieza que no fuera 1:1 — un 4:5 perdía
+        cabeza y pies, un reel 9:16 quedaba irreconocible — y el cliente
+        terminaba aprobando algo distinto de lo que se iba a publicar. El alto
+        queda fijo para que la tarjeta no salte al pasar de una pieza a otra
+        cuando mezclan proporciones.
+        {% endcomment %}
+        <div class="mt-3 max-w-lg" x-data="{ idx: 0, total: {{ media|length }} }">
+            {% comment %}
+            La caja toma la proporción de la primera pieza. Instagram exige que
+            todas las del carrusel compartan proporción, así que no salta al
+            pasar de una a otra, y de paso desaparecen las franjas que deja un
+            alto fijo. Si falta el dato (media vieja sin width/height), cae a
+            4:5, que es el formato más común del feed.
+            {% endcomment %}
+            {% with first_ratio=media.0.media_asset.aspect_ratio %}
+            <div class="relative rounded-xl overflow-hidden border border-stone-200 bg-stone-900"
+                 style="aspect-ratio: {% if first_ratio %}{{ first_ratio }}{% else %}0.8{% endif %}; max-height: min(58vh, 500px); margin-inline: auto;">
                 {% for pm in media %}
                 <div x-show="idx === {{ forloop.counter0 }}" class="absolute inset-0">
                     {% if pm.media_asset.media_type == 'video' and pm.media_asset.file %}
@@ -70,7 +90,7 @@ already-approved posts get "Put on hold"; held posts show their state.
                            controls playsinline preload="metadata"
                            class="w-full h-full object-contain bg-black"></video>
                     {% elif pm.media_asset.file %}
-                    <img src="{{ pm.media_asset.file.url }}" alt="" class="w-full h-full object-cover">
+                    <img src="{{ pm.media_asset.file.url }}" alt="" class="w-full h-full object-contain">
                     {% else %}
                     <div class="w-full h-full flex items-center justify-center text-stone-500">
                         <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
@@ -96,8 +116,9 @@ already-approved posts get "Put on hold"; held posts show their state.
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </button>
             </div>
+            {% endwith %}
 
-            {# Puntitos abajo #}
+            {% comment %}Puntitos abajo{% endcomment %}
             <div class="flex items-center justify-center gap-1.5 mt-2.5" x-show="total > 1">
                 {% for pm in media %}
                 <button type="button" @click="idx = {{ forloop.counter0 }}"
