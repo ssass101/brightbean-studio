@@ -115,8 +115,8 @@ Enhanced with: holidays, custom events, category colors, recurring badges.
                                 {% endfor %}
                             </span>
                             {% if card.local_time %}
-                            {% comment %}local_time, not effective_at: TIME_ZONE is UTC and nothing activates the workspace zone, so the filter would print 14:00 for a post set at 11:00 in Buenos Aires.{% endcomment %}
-                            <span class="cal-card-time">{{ card.local_time|time:"H:i" }}</span>
+                            {% comment %}Ya viene formateado desde la vista: |time vuelve a convertir a UTC (expects_localtime) y deshacía la conversión a la zona del cliente.{% endcomment %}
+                            <span class="cal-card-time">{{ card.local_time_display }}</span>
                             {% endif %}
                         </div>
 

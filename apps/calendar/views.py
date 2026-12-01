@@ -1044,6 +1044,19 @@ class CalendarCard:
         return at.astimezone(self.display_tz)
 
     @property
+    def local_time_display(self):
+        """``local_time`` already formatted, because a filter would undo it.
+
+        ``|time`` sets ``expects_localtime``, so Django hands it
+        ``template_localtime(value)``: our workspace-local datetime gets
+        converted straight back to TIME_ZONE (UTC) and the card printed 23:30
+        for a piece set at 20:30 in Buenos Aires. Formatting in Python is what
+        makes the conversion survive the template — keep this a string.
+        """
+        at = self.local_time
+        return at.strftime("%H:%M") if at is not None else ""
+
+    @property
     def first_media(self):
         attachments = list(self.post.media_attachments.all())
         return attachments[0] if attachments else None
