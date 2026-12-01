@@ -1676,6 +1676,25 @@ def autosave(request, workspace_id, post_id=None):
 
     post.tags = parse_and_truncate_tag_string(request.POST.get("tags", ""))
 
+    # Nada que guardar todavía: no estrenar un borrador con el composer en
+    # blanco. Cuando el id del borrador anterior no llegaba, cada tick creaba
+    # uno nuevo y el calendario quedaba sembrado de posts sin texto ni media
+    # —uno por cada 30 segundos que tardara la subida—. Que el id viaje ya está
+    # corregido; esto es para que un fallo parecido no vuelva a ensuciar el
+    # calendario. Un post ya existente se guarda igual, porque vaciar los
+    # campos es una edición legítima.
+    if is_new and not any(
+        [
+            post.title.strip(),
+            post.caption.strip(),
+            post.first_comment.strip(),
+            post.internal_notes.strip(),
+            post.tags,
+            request.session.get(f"pending_media_{workspace.id}", []),
+        ]
+    ):
+        return HttpResponse('<span class="text-xs text-gray-400">Sin cambios</span>')
+
     post.save()
 
     # Attach pending session media when creating a new post

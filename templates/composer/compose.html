@@ -1889,11 +1889,21 @@
         <!-- Tracks autosaved post ID to prevent duplicate drafts -->
         <!-- A read-only post has nothing to save; the endpoint refuses it too. -->
         <input type="hidden" name="_autosave_post_id" :value="autosavedPostId" form="composer-form">
+        {% comment %}
+        hx-vals además de hx-include: el input _autosave_post_id vive fuera de
+        #composer-form (lo asocia el atributo form=, que sirve para un submit
+        del navegador pero no para htmx, que solo recoge descendientes del
+        selector). Sin él, el id nunca llegaba al servidor y cada tick creaba
+        un borrador nuevo en vez de actualizar el mismo: subir un carrusel
+        tarda más de 30 segundos y dejaba un rastro de posts vacíos. El panel
+        de preview, justo abajo, ya lo mandaba así.
+        {% endcomment %}
         <div id="autosave-trigger"
              hx-post="{% if post %}{% url 'composer:autosave_edit' workspace_id=workspace.id post_id=post.id %}{% else %}{% url 'composer:autosave' workspace_id=workspace.id %}{% endif %}"
              hx-trigger="every 30s"
              hx-target="#autosave-status"
              hx-include="#composer-form"
+             hx-vals='js:{"_autosave_post_id": document.querySelector("[name=_autosave_post_id]")?.value || ""}'
              hx-swap="innerHTML"
              style="display:none;"></div>
         {% endif %}
