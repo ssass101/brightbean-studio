@@ -1670,6 +1670,21 @@
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                         <span class="hidden sm:inline">Eliminar</span>
                     </button>
+                    {% comment %}
+                    Duplicar en la barra, no solo en los carteles de publicada,
+                    fallida o vencida: el caso más frecuente es el contrario —
+                    un reel ya aprobado que se vuelve a publicar como historia.
+                    Ese post está en "aprobado" o "programado", no mostraba
+                    ninguno de esos carteles y se quedaba sin forma de
+                    duplicarse desde acá.
+                    {% endcomment %}
+                    <button type="button"
+                            class="ui-btn ui-btn--ghost ui-btn--sm flex-shrink-0"
+                            title="Crea un borrador editable con el mismo contenido. Si esta pieza ya fue aprobada, la copia no vuelve a pedir aprobación."
+                            hx-post="{% url 'composer:clone_post' workspace_id=workspace.id post_id=post.id %}">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        <span class="hidden sm:inline">Duplicar</span>
+                    </button>
                     {% endif %}
                     <div class="text-xs text-stone-400 flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-stone-300" :class="{ 'bg-emerald-400': lastSaved }"></span>
