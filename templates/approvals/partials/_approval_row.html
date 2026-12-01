@@ -98,8 +98,16 @@ can_approve, display_timezone, and the parent Alpine scope (selectedPosts, diffO
         {# right-hand actions #}
         {% if can_approve and post.is_actionable %}
         <div class="flex items-center gap-1.5 flex-shrink-0">
+            {# En pending_client la pieza espera al cliente: aprobar acá pisa esa
+               decisión, así que el botón se nombra, se despinta y pide confirmar. #}
+            {% if post.status == 'pending_client' %}
+            <button hx-post="{% url 'approvals:approve' workspace_id=workspace.id post_id=post.id %}" hx-swap="none"
+                    hx-confirm="El cliente todavía no respondió. ¿Aprobar vos en su nombre?"
+                    class="ui-btn ui-btn--secondary ui-btn--sm">Aprobar por el cliente</button>
+            {% else %}
             <button hx-post="{% url 'approvals:approve' workspace_id=workspace.id post_id=post.id %}" hx-swap="none"
                     class="ui-btn ui-btn--primary ui-btn--sm">Aprobar</button>
+            {% endif %}
             <button @click="panel = panel ? null : 'changes'"
                     class="ui-btn ui-btn--secondary ui-btn--sm">Revisar</button>
         </div>

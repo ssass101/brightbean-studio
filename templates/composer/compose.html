@@ -1815,8 +1815,20 @@
             <!-- Inline approval actions for reviewers -->
             {% if can_approve and post.status == 'pending_review' or can_approve and post.status == 'pending_client' %}
             <div class="flex gap-2 mb-4 relative" x-data="{ showReviewComment: false, reviewComment: '' }">
+                {# En pending_review este botón es el paso interno propio. En pending_client
+                   el paso interno ya está dado y la pieza espera al cliente: aprobar acá es
+                   pisar esa decisión, así que el botón se nombra, se despinta y pide confirmar. #}
+                {% if post.status == 'pending_client' %}
+                <button hx-post="{% url 'approvals:approve' workspace_id=workspace.id post_id=post.id %}" hx-swap="none"
+                        hx-confirm="El cliente todavía no respondió. ¿Aprobar vos en su nombre?"
+                        class="ui-btn ui-btn--secondary ui-btn--sm">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zm13 1l-2.5 2.5L18 13"/></svg>
+                    Aprobar en nombre del cliente
+                </button>
+                {% else %}
                 <button hx-post="{% url 'approvals:approve' workspace_id=workspace.id post_id=post.id %}" hx-swap="none"
                         class="ui-btn ui-btn--primary ui-btn--sm">Aprobar</button>
+                {% endif %}
                 <button @click="showReviewComment = !showReviewComment" class="ui-btn ui-btn--secondary ui-btn--sm">Solicitar cambios</button>
                 <div x-show="showReviewComment" x-cloak class="absolute mt-9 z-10 bg-white rounded-lg shadow-lg border border-stone-200 p-3 w-80">
                     <textarea id="composer-review-comment" name="comment" rows="2" x-model="reviewComment" class="w-full px-2 py-1.5 text-sm border border-stone-200 rounded-lg resize-none" placeholder="¿Qué se debe cambiar?"></textarea>
