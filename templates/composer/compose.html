@@ -1815,9 +1815,11 @@
             <!-- Inline approval actions for reviewers -->
             {% if can_approve and post.status == 'pending_review' or can_approve and post.status == 'pending_client' %}
             <div class="flex gap-2 mb-4 relative" x-data="{ showReviewComment: false, reviewComment: '' }">
-                {# En pending_review este botón es el paso interno propio. En pending_client
-                   el paso interno ya está dado y la pieza espera al cliente: aprobar acá es
-                   pisar esa decisión, así que el botón se nombra, se despinta y pide confirmar. #}
+                {% comment %}
+                En pending_review este botón es el paso interno propio. En pending_client
+                el paso interno ya está dado y la pieza espera al cliente: aprobar acá es
+                pisar esa decisión, así que el botón se nombra, se despinta y pide confirmar.
+                {% endcomment %}
                 {% if post.status == 'pending_client' %}
                 <button hx-post="{% url 'approvals:approve' workspace_id=workspace.id post_id=post.id %}" hx-swap="none"
                         hx-confirm="El cliente todavía no respondió. ¿Aprobar vos en su nombre?"
