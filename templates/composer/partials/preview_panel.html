@@ -604,3 +604,43 @@ Context: previews (list of dicts with account, title, caption, first_comment, ch
            style="animation: slideUp 400ms 140ms cubic-bezier(0.16,1,0.3,1) both">Selecciona una plataforma y empieza a escribir para ver cómo se verá tu publicación</p>
     </div>
 {% endif %}
+
+{% comment %}
+Hacer reproducibles los videos del preview. Antes mostraban solo la miniatura
+del frame 0.5 y no había forma de verlos. Click muestra controles y reproduce;
+el partial se re-inserta en cada swap HTMX, así que el script corre ahí también.
+{% endcomment %}
+<script nonce="{{ request.csp_nonce }}">
+(function enableVideoPlayback() {
+    document.querySelectorAll('#preview-panel video:not([data-playable])').forEach(function(v) {
+        v.setAttribute('data-playable', '1');
+        v.setAttribute('playsinline', '');
+        v.style.cursor = 'pointer';
+        var parent = v.parentElement;
+        var hasExistingPlay = parent && parent.querySelector('.absolute.inset-0.flex.items-center.justify-center');
+        if (parent && getComputedStyle(parent).position === 'static') {
+            parent.style.position = 'relative';
+        }
+        if (!hasExistingPlay && parent) {
+            var overlay = document.createElement('div');
+            overlay.className = 'preview-video-play';
+            overlay.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;';
+            overlay.innerHTML = '<div style="width:48px;height:48px;border-radius:9999px;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;"><svg width="20" height="20" viewBox="0 0 20 20" fill="white"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg></div>';
+            parent.appendChild(overlay);
+        }
+        v.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (v.paused) {
+                v.controls = true;
+                v.muted = false;
+                var ov = v.parentElement && v.parentElement.querySelector('.preview-video-play');
+                if (ov) ov.remove();
+                v.play().catch(function() { v.muted = true; v.play(); });
+            } else {
+                v.pause();
+            }
+        });
+    });
+})();
+</script>

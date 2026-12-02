@@ -1120,16 +1120,18 @@
                 fp.altInput.placeholder = el.getAttribute('data-placeholder') || 'Select date…';
             });
             document.querySelectorAll('.form-datetime[type="time"]').forEach(function(el) {
+                // Nativo, formato 24h. El flatpickr en modo AM/PM obligaba a tres
+                // clicks (hora, minutos, PM) para elegir una hora que se tipea en dos.
                 var fp = flatpickr(el, {
                     enableTime: true,
                     noCalendar: true,
                     dateFormat: 'H:i',
-                    altInput: true,
-                    altFormat: 'h:i K',
-                    time_24hr: false,
+                    time_24hr: true,
+                    allowInput: true,
+                    minuteIncrement: 15,
                     disableMobile: true,
                 });
-                fp.altInput.placeholder = el.getAttribute('data-placeholder') || 'Select time…';
+                el.placeholder = el.getAttribute('data-placeholder') || 'HH:MM';
             });
         });
     </script>
