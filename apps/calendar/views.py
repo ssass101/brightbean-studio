@@ -813,6 +813,9 @@ def calendar_view(request, workspace_id):
     }
 
     show_holidays = request.GET.get("holidays") == "1"
+    # El toggle "ver todas" agrega efemérides de rubro al overlay, sin reemplazar
+    # el filtro de arriba: para verlas igual hay que haber pedido holidays=1.
+    show_all_holidays = request.GET.get("holidays_all") == "1"
 
     # Publish page context (channels, tags, timezone dropdowns)
     publish_ctx = _get_publish_context(workspace, request)
@@ -850,6 +853,7 @@ def calendar_view(request, workspace_id):
         "active_filters": active_filters,
         "status_choices": Post.Status.choices,
         "show_holidays": show_holidays,
+        "show_all_holidays": show_all_holidays,
         "is_today_in_view": is_today_in_view,
         **publish_ctx,
     }
@@ -1182,7 +1186,10 @@ def _month_view_data(request, workspace, target_date, context):
     # Holiday overlay
     holidays_by_date = {}
     if context.get("show_holidays"):
-        holidays_by_date = get_holidays_for_range(weeks[0][0], weeks[-1][6])
+        holidays_by_date = get_holidays_for_range(
+            weeks[0][0], weeks[-1][6],
+            include_extended=context.get("show_all_holidays", False),
+        )
 
     # Custom calendar events
     custom_events = (

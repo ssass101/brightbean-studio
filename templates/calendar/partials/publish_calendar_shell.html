@@ -7,7 +7,7 @@ Toolbar: nav arrows + period + Today + view dropdown | right: filter dropdowns.
      x-data="{ ...calendarApp(), showEventForm: false, viewOpen: false }"
      @calendar-refresh.window="htmx.trigger('#calendar-content', 'refresh')"
      hx-trigger="calendarRefresh from:body"
-     hx-get="{% url 'calendar:calendar' workspace_id=workspace.id %}?mode=calendar&view={{ view_type }}&date={{ target_date|date:'Y-m-d' }}{% if show_holidays %}&holidays=1{% endif %}"
+     hx-get="{% url 'calendar:calendar' workspace_id=workspace.id %}?mode=calendar&view={{ view_type }}&date={{ target_date|date:'Y-m-d' }}{% if show_holidays %}&holidays=1{% if show_all_holidays %}&holidays_all=1{% endif %}{% endif %}"
      hx-target="#calendar-content"
      hx-swap="innerHTML">
 
@@ -82,6 +82,42 @@ Toolbar: nav arrows + period + Today + view dropdown | right: filter dropdowns.
 
             <!-- Timezone -->
             {% ui_select model="calendarFilters.tz" options=timezone_options onchange="reloadCalendar()" placeholder="Zona horaria" icon="clock" %}
+
+            {% comment %}
+            Efemérides — toggle de dos niveles. Apagado por defecto; "Fechas
+            destacadas" muestra feriados y días conocidos (tier core); "Todas"
+            suma las de rubro, que suelen ser demasiadas para ver siempre.
+            {% endcomment %}
+            <div class="relative" x-data="{ openEfem: false }" @click.away="openEfem = false">
+                <button type="button" @click="openEfem = !openEfem"
+                        class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold border rounded-md transition-all duration-150 whitespace-nowrap"
+                        :class="{% if show_holidays %}'text-orange-700 bg-orange-50 border-orange-200 hover:bg-orange-100'{% else %}'text-stone-600 border-stone-200 hover:bg-stone-50'{% endif %}">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    {% if show_holidays %}{% if show_all_holidays %}Todas las fechas{% else %}Fechas destacadas{% endif %}{% else %}Efemérides{% endif %}
+                    <svg class="w-3 h-3 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div x-show="openEfem" x-cloak
+                     x-transition:enter="transition ease-out duration-100"
+                     x-transition:enter-start="opacity-0 -translate-y-1"
+                     x-transition:enter-end="opacity-100 translate-y-0"
+                     class="absolute right-0 top-full mt-1 bg-white rounded-lg shadow-lg ring-1 ring-stone-200 py-1 z-50 min-w-[220px]">
+                    <button type="button" @click="setEfemerides('off'); openEfem = false"
+                            class="block w-full text-left px-3 py-2 text-xs font-medium hover:bg-stone-50 transition-colors {% if not show_holidays %}text-orange-600 bg-orange-50{% else %}text-stone-600{% endif %}">
+                        <div class="font-semibold">Ocultar</div>
+                        <div class="text-[10px] text-stone-400 mt-0.5">Sin feriados ni efemérides</div>
+                    </button>
+                    <button type="button" @click="setEfemerides('core'); openEfem = false"
+                            class="block w-full text-left px-3 py-2 text-xs font-medium hover:bg-stone-50 transition-colors {% if show_holidays and not show_all_holidays %}text-orange-600 bg-orange-50{% else %}text-stone-600{% endif %}">
+                        <div class="font-semibold">Fechas destacadas</div>
+                        <div class="text-[10px] text-stone-400 mt-0.5">Feriados, comerciales y días conocidos</div>
+                    </button>
+                    <button type="button" @click="setEfemerides('all'); openEfem = false"
+                            class="block w-full text-left px-3 py-2 text-xs font-medium hover:bg-stone-50 transition-colors {% if show_all_holidays %}text-orange-600 bg-orange-50{% else %}text-stone-600{% endif %}">
+                        <div class="font-semibold">Todas</div>
+                        <div class="text-[10px] text-stone-400 mt-0.5">Suma los días de rubro (médico, contador, etc.)</div>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 

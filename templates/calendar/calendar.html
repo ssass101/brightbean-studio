@@ -650,6 +650,7 @@ function calendarApp() {
             channels: [],
             tag: '{{ active_filters.tags.0|default:"" }}',
             tz: '{{ display_timezone|default:"UTC" }}',
+            holidays: '{% if show_holidays %}{% if show_all_holidays %}all{% else %}core{% endif %}{% else %}off{% endif %}',
         },
 
         reloadCalendar() {
@@ -665,9 +666,25 @@ function calendarApp() {
             this.calendarFilters.channels.forEach(c => params.append('channel', c));
             if (this.calendarFilters.tag) params.set('tag', this.calendarFilters.tag);
             if (this.calendarFilters.tz) params.set('tz', this.calendarFilters.tz);
-            {% if show_holidays %}params.set('holidays', '1');{% endif %}
+            // El dropdown de efemérides elige entre off, core (default) y all.
+            // "all" implica que también vayan los feriados, así que mando ambos.
+            if (this.calendarFilters.holidays === 'core' || this.calendarFilters.holidays === 'all') {
+                params.set('holidays', '1');
+            }
+            if (this.calendarFilters.holidays === 'all') {
+                params.set('holidays_all', '1');
+            }
             const url = '{% url "calendar:calendar" workspace_id=workspace.id %}?' + params.toString();
+            // La URL del navegador se queda con la elección del toolbar, así el
+            // recargar la página mantiene los filtros y el share-link funciona.
+            try { window.history.replaceState(null, '', url); } catch(_) {}
             htmx.ajax('GET', url, {target: '#calendar-content', swap: 'innerHTML'});
+        },
+
+        setEfemerides(mode) {
+            // 'off' | 'core' | 'all'
+            this.calendarFilters.holidays = mode;
+            this.reloadCalendar();
         },
 
         init() {

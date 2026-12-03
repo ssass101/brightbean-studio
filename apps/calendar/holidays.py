@@ -20,6 +20,11 @@ caso por caso; los feriados oficiales conviene confirmarlos cada año.
 
 Tipos: ``holiday`` (feriado/día no laborable), ``commercial`` (fecha de venta) y
 ``awareness`` (efeméride o día mundial).
+
+Niveles: cada entrada lleva ``"tier": "core"`` (fecha más conocida, aparece por
+defecto) o ``"tier": "extended"`` (fecha más específica o de rubro, aparece
+cuando el usuario activa "ver todas"). Una entrada sin ``tier`` cuenta como
+``core`` para no romper nada agregado por fuera.
 """
 
 import json
@@ -85,15 +90,25 @@ def resolve_date(entry: dict, year: int) -> date | None:
         return None
 
 
-def get_holidays_for_range(start_date, end_date):
+def get_holidays_for_range(start_date, end_date, *, include_extended: bool = False):
     """Fechas especiales dentro del rango.
 
     Devuelve un dict ``{"AAAA-MM-DD": [entrada, ...]}``; puede haber varias el
-    mismo día. Cada entrada incluye ``name``, ``emoji``, ``type`` y ``note``.
+    mismo día. Cada entrada incluye ``name``, ``emoji``, ``type``, ``tier`` y
+    ``note``.
+
+    Por defecto sólo las fechas ``core`` (feriados, comerciales fuertes y
+    efemérides conocidas). Con ``include_extended=True`` se suman también las
+    de rubro o nicho (día del gremio X, día mundial del Y). El "Próximas
+    fechas" del dashboard siempre pide sólo core: lo nicho no debería ganarle
+    el lugar a los feriados.
     """
     result: dict[str, list[dict]] = {}
     for year in range(start_date.year, end_date.year + 1):
         for entry in _load_holidays():
+            tier = entry.get("tier", "core")
+            if tier == "extended" and not include_extended:
+                continue
             d = resolve_date(entry, year)
             if d is None or not (start_date <= d <= end_date):
                 continue
@@ -102,6 +117,7 @@ def get_holidays_for_range(start_date, end_date):
                     "name": entry["name"],
                     "emoji": entry.get("emoji", ""),
                     "type": entry.get("type", "awareness"),
+                    "tier": tier,
                     "note": entry.get("note", ""),
                 }
             )
@@ -109,7 +125,10 @@ def get_holidays_for_range(start_date, end_date):
 
 
 def get_upcoming(from_date: date, limit: int = 6, days: int = 60) -> list[dict]:
-    """Próximas fechas especiales desde ``from_date`` (inclusive), en orden."""
+    """Próximas fechas especiales desde ``from_date`` (inclusive), en orden.
+
+    Sólo las ``core``: el bloque del dashboard es un recordatorio, no un índice.
+    """
     found = get_holidays_for_range(from_date, from_date + timedelta(days=days))
     upcoming = []
     for iso in sorted(found):

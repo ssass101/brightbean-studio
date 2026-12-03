@@ -38,9 +38,14 @@ Enhanced with: holidays, custom events, category colors, recurring badges.
             </div>
 
             {% if day.holidays %}
+            {% comment %}
+            Los feriados y comerciales (rojo/verde) se ven primero; las
+            efemérides core van en ámbar; las extended (día del gremio X)
+            quedan grises y chicas para que no tapen el resto.
+            {% endcomment %}
             <div class="mb-1">
                 {% for h in day.holidays %}
-                <div class="text-[9px] text-amber-600 font-medium leading-tight truncate" title="{{ h.name }}">{{ h.name }}</div>
+                <div class="text-[9px] font-medium leading-tight truncate {% if h.type == 'holiday' %}text-red-600{% elif h.type == 'commercial' %}text-emerald-600{% elif h.tier == 'extended' %}text-stone-400{% else %}text-amber-600{% endif %}" title="{{ h.name }}{% if h.note %} — {{ h.note }}{% endif %}">{{ h.name }}</div>
                 {% endfor %}
             </div>
             {% endif %}
