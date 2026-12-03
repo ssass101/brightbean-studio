@@ -846,9 +846,28 @@ def compose(request, workspace_id, post_id=None):
     show_resubmit_button = not post_is_readonly and any(
         pp.status in ("changes_requested", "rejected", "approved") for pp in platform_post_list
     )
-    # Fresh drafts get "Submit for Approval"; posts already in the workflow
-    # (changes-requested / rejected / approved-but-edited) get "Resubmit" instead.
-    show_submit_button = workflow_mode != "none" and not show_resubmit_button and not post_is_readonly
+    # "Enviar a aprobación" sale sólo si hay AL MENOS un hijo en draft: la pieza
+    # que ya está pending_review/pending_client no tiene nada nuevo que enviar y
+    # el botón, al tocarse, devolvía un error confuso ("ya está programada…").
+    # Posts con cambios solicitados o rechazados usan "Reenviar", no este.
+    has_draft_child = any(pp.status == "draft" for pp in platform_post_list)
+    show_submit_button = (
+        workflow_mode != "none"
+        and not show_resubmit_button
+        and not post_is_readonly
+        and has_draft_child
+    )
+
+    # Cuando la pieza está esperando revisor interno o cliente, el botón
+    # principal no puede decir "Programar" porque no la puede programar hasta
+    # que respondan. Pasa a ser "Guardar cambios": persiste caption, media y
+    # la hora propuesta sin tocar el estado. Approved queda fuera: ya se
+    # aprobó, "Programar" sigue siendo la acción correcta.
+    post_is_in_review = any(
+        pp.status in ("pending_review", "pending_client") for pp in platform_post_list
+    ) and not any(
+        pp.status in ("scheduled", "publishing", "published") for pp in platform_post_list
+    )
 
     # El modo "required_internal_and_client" necesita AL MENOS un miembro con rol
     # CLIENT para que el cliente pueda aprobar. Si no hay ninguno, el flujo queda
@@ -985,6 +1004,7 @@ def compose(request, workspace_id, post_id=None):
         "is_edit": post is not None,
         "schedule_prefill_is_proposed": schedule_prefill_is_proposed,
         "post_is_scheduled": post_is_scheduled,
+        "post_is_in_review": post_is_in_review,
         "series_config": (post.series_config if post else None) or None,
         "repeat_days": [(0, "L"), (1, "M"), (2, "X"), (3, "J"), (4, "V"), (5, "S"), (6, "D")],
         "series_config_json": json.dumps((post.series_config if post else None) or {}),
@@ -1218,14 +1238,31 @@ def save_post(request, workspace_id, post_id=None):
                     {"errors": {"schedule": "Scheduled time must be in the future."}},
                     status=400,
                 )
-            post.scheduled_at = aware_dt
-            # A committed schedule supersedes any draft-stage proposal.
-            post.proposed_publish_at = None
-            # Propagate the manually chosen time to every PlatformPost so all
-            # selected platforms publish at the same moment.
-            post._schedule_propagate_dt = aware_dt  # handled after post.save()
-            pending_target = "scheduled"
-            initial_status = "scheduled"
+            # Caso "Guardar cambios" en pieza esperando revisión o cliente: no
+            # puede programar hasta que aprueben. Guardamos como hora propuesta
+            # y dejamos el estado intacto. Approved NO entra acá a propósito:
+            # ya está aprobada, puede programarse directo. El mismo botón del
+            # composer usa esta misma action, lo decide el estado de los hijos.
+            awaiting_states = {"pending_review", "pending_client"}
+            committed_states = {"scheduled", "publishing", "published"}
+            children_now = list(post.platform_posts.all()) if post_id else []
+            is_edit_in_review = (
+                children_now
+                and any(pp.status in awaiting_states for pp in children_now)
+                and not any(pp.status in committed_states for pp in children_now)
+            )
+            if is_edit_in_review:
+                post.proposed_publish_at = aware_dt
+                # No tocamos scheduled_at ni pending_target: nada transiciona.
+            else:
+                post.scheduled_at = aware_dt
+                # A committed schedule supersedes any draft-stage proposal.
+                post.proposed_publish_at = None
+                # Propagate the manually chosen time to every PlatformPost so all
+                # selected platforms publish at the same moment.
+                post._schedule_propagate_dt = aware_dt  # handled after post.save()
+                pending_target = "scheduled"
+                initial_status = "scheduled"
         else:
             return JsonResponse({"errors": {"schedule": "Date and time required."}}, status=400)
     elif action == "publish_now":

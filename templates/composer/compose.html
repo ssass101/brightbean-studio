@@ -1721,19 +1721,19 @@
                 {% if not post_is_readonly %}
                 {% comment %}
                 Botón principal. Su acción sigue al "¿Cuándo?" de arriba.
-                Si la pieza ya está programada (o aprobada con una hora fija),
-                el texto pasa a "Reprogramar" para que el usuario sepa que
-                existe una programación anterior: el click la pisa con la
-                hora nueva, no crea otra.
+                - Pieza en circuito de aprobación → "Guardar cambios": la hora
+                  queda como propuesta, el estado no se toca.
+                - Pieza ya programada → "Reprogramar": pisa la hora anterior.
+                - Pieza nueva → "Programar".
                 {% endcomment %}
                 <button type="submit" id="publish-primary" name="action" :value="publishMode"
                         @click="lastAction = publishMode"
                         :disabled="selectedAccounts.length === 0 || isSubmitting"
                         class="btn-pri flex-shrink-0"
                         x-text="isSubmitting
-                            ? (publishMode === 'publish_now' ? 'Publicando...' : (publishMode === 'add_to_queue' ? 'Agregando...' : '{% if post_is_scheduled %}Reprogramando...{% else %}Programando...{% endif %}'))
-                            : (publishMode === 'publish_now' ? 'Publicar ahora' : (publishMode === 'add_to_queue' ? 'Agregar a la cola' : '{% if post_is_scheduled %}Reprogramar{% else %}Programar{% endif %}'))">
-                    {% if post_is_scheduled %}Reprogramar{% else %}Programar{% endif %}
+                            ? (publishMode === 'publish_now' ? 'Publicando...' : (publishMode === 'add_to_queue' ? 'Agregando...' : '{% if post_is_in_review %}Guardando...{% elif post_is_scheduled %}Reprogramando...{% else %}Programando...{% endif %}'))
+                            : (publishMode === 'publish_now' ? 'Publicar ahora' : (publishMode === 'add_to_queue' ? 'Agregar a la cola' : '{% if post_is_in_review %}Guardar cambios{% elif post_is_scheduled %}Reprogramar{% else %}Programar{% endif %}'))">
+                    {% if post_is_in_review %}Guardar cambios{% elif post_is_scheduled %}Reprogramar{% else %}Programar{% endif %}
                 </button>
 
                 <!-- Hidden fields for queue actions -->

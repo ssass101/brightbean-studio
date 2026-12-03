@@ -404,6 +404,13 @@ def _require_approval_gate_passes(workspace, *, post=None) -> None:
         children = list(post.platform_posts.all())
         if children and all(getattr(pp, "inherits_approval", False) for pp in children):
             return
+        # La pieza esperando revisor o cliente ya cumplió el gate cuando se
+        # envió; editar sus campos (caption, hora propuesta) no es programar,
+        # así que el gate no debe volver a bloquear. Approved sigue pasando
+        # por el camino clásico porque sí puede programarse ahora.
+        awaiting = {"pending_review", "pending_client"}
+        if children and all(pp.status in awaiting for pp in children):
+            return
     raise ValueError(
         "Workspace requires approval before scheduling; create the post as a "
         "draft and route it through the approval workflow."
