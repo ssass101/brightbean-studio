@@ -1109,15 +1109,48 @@
         });
 
         document.addEventListener('DOMContentLoaded', function() {
+            // Fecha: editable por teclado + picker. Antes solo clickeando se podía
+            // elegir, lo que trababa al que quería tipear rápido "03/12".
             document.querySelectorAll('.form-datetime[type="date"]').forEach(function(el) {
                 var fp = flatpickr(el, {
                     dateFormat: 'Y-m-d',
                     altInput: true,
-                    altFormat: 'M j, Y',
+                    altFormat: 'j M Y',     // Formato local: "3 dic 2026", no "Dec 3, 2026"
+                    allowInput: true,        // Deja tipear en el altInput
                     minDate: 'today',
                     disableMobile: true,
+                    locale: {
+                        firstDayOfWeek: 1,
+                        weekdays: {
+                            shorthand: ['dom','lun','mar','mié','jue','vie','sáb'],
+                            longhand: ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],
+                        },
+                        months: {
+                            shorthand: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
+                            longhand: ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'],
+                        },
+                    },
                 });
-                fp.altInput.placeholder = el.getAttribute('data-placeholder') || 'Select date…';
+                fp.altInput.placeholder = el.getAttribute('data-placeholder') || 'DD/MM/AAAA';
+                // Parser laxo: acepta "3/12", "03/12", "3-12-26", "3/12/2026".
+                // Cuando el user tipea algo que flatpickr no entiende solo, lo
+                // normalizamos y lo seteamos a mano. Sin esto, al tipear "3/12"
+                // y hacer blur el input quedaba vacío y el form mostraba error.
+                fp.altInput.addEventListener('blur', function() {
+                    var raw = fp.altInput.value.trim();
+                    if (!raw || fp.selectedDates.length) return;
+                    var m = raw.match(/^(\d{1,2})[\/\-\.](\d{1,2})(?:[\/\-\.](\d{2,4}))?$/);
+                    if (!m) return;
+                    var day = parseInt(m[1], 10), month = parseInt(m[2], 10) - 1;
+                    var year = m[3] ? parseInt(m[3], 10) : new Date().getFullYear();
+                    if (year < 100) year += 2000;
+                    var d = new Date(year, month, day);
+                    if (isNaN(d.getTime()) || d.getMonth() !== month) return;
+                    // Retroceder un año si la fecha ya pasó (típico escribir "3/12"
+                    // en diciembre pensando en el año siguiente).
+                    if (d < new Date(new Date().setHours(0,0,0,0))) d.setFullYear(d.getFullYear() + 1);
+                    fp.setDate(d, true);
+                });
             });
             document.querySelectorAll('.form-datetime[type="time"]').forEach(function(el) {
                 // Nativo, formato 24h. El flatpickr en modo AM/PM obligaba a tres
@@ -1132,6 +1165,20 @@
                     disableMobile: true,
                 });
                 el.placeholder = el.getAttribute('data-placeholder') || 'HH:MM';
+                // Mismo problema que la fecha pero con hora: "18", "18:3" o "18.30"
+                // quedaban como string suelto sin que flatpickr los parseara. Acá
+                // los normalizamos al formato 24h y los seteamos.
+                el.addEventListener('blur', function() {
+                    var raw = el.value.trim();
+                    if (!raw) return;
+                    var m = raw.match(/^(\d{1,2})(?:[:\.]?(\d{2}))?$/);
+                    if (!m) return;
+                    var h = parseInt(m[1], 10), min = m[2] ? parseInt(m[2], 10) : 0;
+                    if (h < 0 || h > 23 || min < 0 || min > 59) return;
+                    var d = new Date();
+                    d.setHours(h, min, 0, 0);
+                    fp.setDate(d, true);
+                });
             });
         });
     </script>
