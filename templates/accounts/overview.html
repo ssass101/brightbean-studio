@@ -56,6 +56,15 @@
   .ov-kpi.blue{background:var(--primary);border-color:var(--primary);}
   .ov-kpi.blue .n{color:#fff;}
   .ov-kpi.blue .l{color:#DBEAFE;}
+  /* Las tarjetas KPI son clickeables: filtran las cuentas de abajo por estado.
+     Mantengo la paleta y sólo agrego el feedback de click/estado activo. */
+  .ov-kpi-btn{cursor:pointer;text-align:left;font:inherit;transition:transform .12s ease, box-shadow .18s, border-color .18s;}
+  .ov-kpi-btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(23,20,18,.08);}
+  .ov-kpi-btn.is-active{outline:2px solid var(--primary);outline-offset:2px;}
+  .ov-filter-bar{display:flex;align-items:center;gap:12px;padding:10px 14px;margin:-24px 0 16px;background:#EEF2FF;border:1px solid #C7D2FE;border-radius:12px;font-size:12.5px;color:#3730A3;flex-wrap:wrap;}
+  .ov-filter-msg{line-height:1.3;}
+  .ov-filter-clear{margin-left:auto;background:#fff;border:1px solid #C7D2FE;color:#3730A3;font-weight:600;font-size:11.5px;padding:5px 10px;border-radius:8px;cursor:pointer;}
+  .ov-filter-clear:hover{background:#EEF2FF;}
 
   /* Grid de clientes */
   .ov-clients-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px;flex-wrap:wrap;}
@@ -107,7 +116,18 @@
 </div>
 
 <!-- Zona de trabajo gris (efemérides + KPIs + clientes) -->
-<div class="ov-band ov-body">
+{% comment %}
+Filtro por KPI: al tocar una tarjeta, abajo quedan solo las cuentas en ese
+estado, y también se ocultan los clientes a los que ya no les queda ninguna
+cuenta visible. Segundo click, o el chip "Mostrar todas", limpia el filtro.
+{% endcomment %}
+<div class="ov-band ov-body" x-data="{
+    filter: null,
+    toggle(status) { this.filter = this.filter === status ? null : status; },
+    showsAccount(st) { return !this.filter || this.filter === st; },
+}"
+@update-filter.window="toggle($event.detail)"
+>
 <div class="ov-wrap">
 
   {% if upcoming_dates %}
@@ -128,22 +148,38 @@
 
   <!-- KPIs -->
   <div class="ov-kpis">
-    <div class="ov-kpi{% if totals.empty %} dark{% endif %}">
+    <button type="button" @click="toggle('empty')" class="ov-kpi ov-kpi-btn{% if totals.empty %} dark{% endif %}" :class="filter === 'empty' && 'is-active'">
       <div class="n">{{ totals.empty }}</div>
       <div class="l">Cuentas sin contenido programado</div>
-    </div>
-    <div class="ov-kpi">
+    </button>
+    <button type="button" @click="toggle('low')" class="ov-kpi ov-kpi-btn" :class="filter === 'low' && 'is-active'">
       <div class="n">{{ totals.low }}</div>
       <div class="l">Cuentas con contenido para {{ low_days }} días o menos</div>
-    </div>
-    <div class="ov-kpi">
+    </button>
+    <button type="button" @click="toggle('disconnected')" class="ov-kpi ov-kpi-btn" :class="filter === 'disconnected' && 'is-active'">
       <div class="n">{{ totals.disconnected }}</div>
       <div class="l">Cuentas desconectadas o con error</div>
-    </div>
-    <div class="ov-kpi blue">
+    </button>
+    <button type="button" @click="toggle('ok')" class="ov-kpi ov-kpi-btn blue" :class="filter === 'ok' && 'is-active'">
       <div class="n">{{ totals.ok }}</div>
       <div class="l">Cuentas al día (de {{ totals.accounts }})</div>
-    </div>
+    </button>
+  </div>
+
+  {% comment %}
+  Chip "Mostrar todas" visible sólo cuando hay filtro activo. Es la salida
+  obvia para alguien que tocó por error o quiere volver a la vista completa
+  sin tener que acordarse de cuál tarjeta oprimió.
+  {% endcomment %}
+  <div x-show="filter" x-cloak class="ov-filter-bar">
+    <span class="ov-filter-msg">
+      Mostrando sólo cuentas
+      <template x-if="filter === 'empty'"><b>sin contenido programado</b></template>
+      <template x-if="filter === 'low'"><b>con poco contenido</b></template>
+      <template x-if="filter === 'disconnected'"><b>desconectadas o con error</b></template>
+      <template x-if="filter === 'ok'"><b>al día</b></template>
+    </span>
+    <button type="button" @click="filter = null" class="ov-filter-clear">Mostrar todas</button>
   </div>
 
   <!-- Clientes -->
@@ -153,7 +189,14 @@
   </div>
   <div class="ov-clients">
     {% for row in rows %}
-    <section class="ov-card">
+    {% comment %}
+    Oculto todo el bloque del cliente si bajo el filtro activo no le queda
+    ninguna cuenta visible. row.counts viene del context builder: {empty: n,
+    low: n, disconnected: n, ok: n}.
+    {% endcomment %}
+    <section class="ov-card"
+             x-show="!filter || ({{ row.counts.empty }} && filter === 'empty') || ({{ row.counts.low }} && filter === 'low') || ({{ row.counts.disconnected }} && filter === 'disconnected') || ({{ row.counts.ok }} && filter === 'ok')"
+             x-cloak>
       <a href="{% url 'calendar:calendar' workspace_id=row.workspace.id %}" title="Abrir calendario" class="ov-chead">
         {% if row.workspace.icon %}
         <img src="{{ row.workspace.icon.url }}" alt="" class="ov-clogo">
@@ -168,7 +211,9 @@
       {% if row.accounts %}
       <div class="ov-cdiv"></div>
       {% for item in row.accounts %}
-      <div class="ov-acct"{% if item.total %} title="Próxima: {{ item.next_label }} · Hasta: {{ item.last_label }} ({{ item.days_covered }} día{{ item.days_covered|pluralize }})"{% endif %}>
+      <div class="ov-acct"
+           x-show="showsAccount('{{ item.status }}')" x-cloak
+           {% if item.total %}title="Próxima: {{ item.next_label }} · Hasta: {{ item.last_label }} ({{ item.days_covered }} día{{ item.days_covered|pluralize }})"{% endif %}>
         {% if item.account.avatar_url %}
         <img src="{{ item.account.avatar_url }}" alt="" class="ov-av">
         {% else %}
