@@ -6,4 +6,4 @@ Entra con un clic desde este enlace, sin contraseña:
 
 {{ magic_url }}
 
-El enlace se puede usar una vez y vence en {{ link_days }} días. Si vence, pide uno nuevo a tu ejecutivo de cuenta.
+Podés abrir este enlace las veces que necesites; vence en {{ link_days }} días. Si vence, pide uno nuevo a tu ejecutivo de cuenta.

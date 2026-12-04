@@ -55,7 +55,6 @@ def generate_magic_link(workspace, client_user, created_by):
         MagicLinkToken.objects.filter(
             user=client_user,
             workspace=workspace,
-            is_consumed=False,
             expires_at__gt=timezone.now(),
         ).values_list("pk", flat=True)
     )
@@ -122,18 +121,25 @@ def peek_magic_link(token_string):
     except MagicLinkToken.DoesNotExist:
         return None
 
-    if token.is_expired or token.is_consumed:
+    # Reutilizable hasta que vence: el cliente puede abrir el mismo link del
+    # mail las veces que quiera (otro dispositivo, otro día) sin que haya que
+    # mandarle uno nuevo. Solo lo invalida el vencimiento o una revocación.
+    if token.is_expired:
         return None
 
     return token
 
 
 def consume_magic_link(token_string):
-    """Validate and atomically consume a magic link token (single-use).
+    """Validate a magic link token and mark it used.
+
+    The link is reusable until it expires or is revoked: a client who opens the
+    same email twice (another device, another day) gets in again instead of
+    hitting "link expired". ``is_consumed`` only records that it was used.
 
     Returns:
         (user, workspace, is_valid) tuple.
-        If missing/expired/already consumed: (None, None, False).
+        If missing/expired: (None, None, False).
     """
     try:
         token = MagicLinkToken.objects.select_related("user", "workspace").get(token=token_string)
@@ -143,13 +149,10 @@ def consume_magic_link(token_string):
     if token.is_expired:
         return None, None, False
 
-    # Atomic single-use: only the request that flips is_consumed False->True wins.
-    consumed = MagicLinkToken.objects.filter(pk=token.pk, is_consumed=False).update(
+    MagicLinkToken.objects.filter(pk=token.pk).update(
         is_consumed=True,
         last_used_at=timezone.now(),
     )
-    if not consumed:
-        return None, None, False
 
     return token.user, token.workspace, True
 
@@ -221,7 +224,7 @@ def _notify_team_of_first_client_login(client_user, workspace):
         )
 
 
-REVIEW_LINK_DAYS = 7
+REVIEW_LINK_DAYS = 30
 REVIEW_MAIL_COOLDOWN_SECONDS = 30 * 60
 
 
@@ -230,7 +233,7 @@ def send_review_request(workspace, client_user):
 
     One email per client per half hour: posts sent in a burst share a single
     message, since the portal lists everything pending anyway. The link lasts
-    seven days. Returns the token, or None when the cooldown suppressed it.
+    thirty days and can be opened more than once. Returns the token, or None when the cooldown suppressed it.
     Raises if the email cannot be sent (the token is rolled back).
     """
     from datetime import timedelta
