@@ -152,6 +152,26 @@ class ActionBarGatingTests(ReadonlyComposerTestsBase):
         body = self._compose(self._make_post(PlatformPost.Status.DRAFT)).content.decode("utf-8")
         self.assertIn(SUBMIT_BTN, body)
 
+    def test_new_post_offers_submit_for_approval(self):
+        # Pieza nueva, sin guardar: todavía no tiene redes (hijos), pero ya se
+        # puede mandar a aprobación sin pasar antes por "Borrador".
+        self.ws.approval_workflow_mode = "internal"
+        self.ws.save(update_fields=["approval_workflow_mode"])
+        url = reverse("composer:compose", kwargs={"workspace_id": self.ws.id})
+        body = self.client.get(url).content.decode("utf-8")
+        self.assertIn(SUBMIT_BTN, body)
+
+    def test_new_post_hides_submit_when_approvals_off(self):
+        url = reverse("composer:compose", kwargs={"workspace_id": self.ws.id})
+        body = self.client.get(url).content.decode("utf-8")
+        self.assertNotIn(SUBMIT_BTN, body)
+
+    def test_post_in_review_hides_submit_for_approval(self):
+        self.ws.approval_workflow_mode = "internal"
+        self.ws.save(update_fields=["approval_workflow_mode"])
+        body = self._compose(self._make_post(PlatformPost.Status.PENDING_REVIEW)).content.decode("utf-8")
+        self.assertNotIn(SUBMIT_BTN, body)
+
     def test_scoped_to_failed_child_is_not_readonly(self):
         # Opened on the failed channel of a partially-published post, the
         # composer is showing an editable thing — the published sibling must not
