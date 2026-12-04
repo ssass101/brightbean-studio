@@ -6,4 +6,4 @@ Entra a tu portal desde el siguiente enlace para aprobar o dejar comentarios sob
 
 {{ magic_url }}
 
-Este enlace es válido por 30 días. Si vence, pide uno nuevo a tu ejecutivo de cuenta.
+Este enlace te lleva a tu panel y puedes usarlo siempre que quieras: ahí ves todo lo pendiente de aprobación.

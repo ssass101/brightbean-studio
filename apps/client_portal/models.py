@@ -17,8 +17,13 @@ def _generate_magic_token():
     return secrets.token_urlsafe(48)
 
 
+# El link de acceso del cliente es su llave al portal, no un permiso por pieza:
+# no vence solo. Deja de servir cuando el equipo lo revoca o manda uno nuevo.
+ACCESS_LINK_DAYS = 3650
+
+
 def _default_expiry():
-    return timezone.now() + timedelta(days=30)
+    return timezone.now() + timedelta(days=ACCESS_LINK_DAYS)
 
 
 class MagicLinkToken(models.Model):

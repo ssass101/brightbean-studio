@@ -1,4 +1,4 @@
-"""Tests for client portal magic-link single-use enforcement."""
+"""Tests for client portal magic links (reusable until they expire)."""
 
 from datetime import timedelta
 
@@ -48,10 +48,10 @@ class PeekMagicLinkTests(MagicLinkTestBase):
         self._expire(self.token)
         self.assertIsNone(peek_magic_link(self.token.token))
 
-    def test_peek_returns_none_for_consumed_token(self):
+    def test_peek_still_valid_after_use(self):
         self.token.is_consumed = True
         self.token.save(update_fields=["is_consumed"])
-        self.assertIsNone(peek_magic_link(self.token.token))
+        self.assertEqual(peek_magic_link(self.token.token), self.token)
 
     def test_peek_returns_none_for_unknown_token(self):
         self.assertIsNone(peek_magic_link("does-not-exist"))
@@ -67,9 +67,11 @@ class ConsumeMagicLinkTests(MagicLinkTestBase):
         self.assertTrue(self.token.is_consumed)
         self.assertIsNotNone(self.token.last_used_at)
 
-    def test_consume_second_use_is_rejected(self):
+    def test_consume_second_use_still_works(self):
         consume_magic_link(self.token.token)
-        self.assertEqual(consume_magic_link(self.token.token), (None, None, False))
+        user, workspace, is_valid = consume_magic_link(self.token.token)
+        self.assertTrue(is_valid)
+        self.assertEqual(user, self.client_user)
 
     def test_consume_expired_token_is_rejected(self):
         self._expire(self.token)
@@ -90,11 +92,12 @@ class MagicLinkEntryViewTests(MagicLinkTestBase):
         self.token.refresh_from_db()
         self.assertFalse(self.token.is_consumed)
 
-    def test_get_with_consumed_token_redirects_to_expired(self):
+    def test_get_with_used_token_still_renders_confirmation(self):
         self.token.is_consumed = True
         self.token.save(update_fields=["is_consumed"])
         response = self.client.get(self._entry_url())
-        self.assertRedirects(response, reverse("client_portal:magic_link_expired"))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "client_portal/magic_link_confirm.html")
 
     def test_post_consumes_token_and_starts_session(self):
         response = self.client.post(self._entry_url())
@@ -107,10 +110,16 @@ class MagicLinkEntryViewTests(MagicLinkTestBase):
         self.assertTrue(self.token.is_consumed)
         self.assertTrue(self.client.session.get("is_portal_session"))
 
-    def test_post_twice_rejects_the_reused_token(self):
+    def test_post_twice_lets_the_client_back_in(self):
+        # The emailed link is the client's access to the panel: opening it again
+        # (another device, another day) must work, not show "link expired".
         self.client.post(self._entry_url())
-        # A fresh client simulates the link being replayed by someone else.
-        replay = Client()
-        response = replay.post(self._entry_url())
+        other_device = Client()
+        response = other_device.post(self._entry_url())
+        self.assertRedirects(response, reverse("client_portal:dashboard"), fetch_redirect_response=False)
+        self.assertTrue(other_device.session.get("is_portal_session"))
+
+    def test_post_with_revoked_token_is_rejected(self):
+        self._expire(self.token)
+        response = Client().post(self._entry_url())
         self.assertRedirects(response, reverse("client_portal:magic_link_expired"))
-        self.assertIsNone(replay.session.get("is_portal_session"))
