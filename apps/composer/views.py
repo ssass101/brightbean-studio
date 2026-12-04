@@ -850,7 +850,11 @@ def compose(request, workspace_id, post_id=None):
     # que ya está pending_review/pending_client no tiene nada nuevo que enviar y
     # el botón, al tocarse, devolvía un error confuso ("ya está programada…").
     # Posts con cambios solicitados o rechazados usan "Reenviar", no este.
-    has_draft_child = any(pp.status == "draft" for pp in platform_post_list)
+    # Una pieza nueva (o guardada sin redes todavía) no tiene hijos: también
+    # cuenta como borrador, porque submit_for_approval crea los hijos en draft
+    # y los envía en el mismo paso. Sin esto el botón solo aparecía después de
+    # tocar "Borrador".
+    has_draft_child = not platform_post_list or any(pp.status == "draft" for pp in platform_post_list)
     show_submit_button = (
         workflow_mode != "none"
         and not show_resubmit_button
