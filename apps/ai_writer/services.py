@@ -8,6 +8,7 @@ point raises ``AiNotConfiguredError`` and the UI hides or disables its buttons.
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import logging
 from dataclasses import dataclass
@@ -63,7 +64,7 @@ def _brand_context(workspace) -> str:
     return "\n".join(lines)
 
 
-def _call_json(*, system: str, content: list, schema: dict, max_tokens: int = 4000) -> dict:
+def _call_json(*, system: str, content: list, schema: dict, max_tokens: int = 4000, effort: str = "low") -> dict:
     """One structured-output request; returns the parsed JSON object."""
     import anthropic
 
@@ -74,7 +75,7 @@ def _call_json(*, system: str, content: list, schema: dict, max_tokens: int = 40
             max_tokens=max_tokens,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+            output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}},
             system=system,
             messages=[{"role": "user", "content": content}],
         )
@@ -113,6 +114,7 @@ def _call_json(*, system: str, content: list, schema: dict, max_tokens: int = 40
 _CAPTION_SCHEMA = {
     "type": "object",
     "properties": {
+        "seen": {"type": "string"},
         "options": {
             "type": "array",
             "items": {
@@ -124,20 +126,29 @@ _CAPTION_SCHEMA = {
                 "required": ["caption", "angle"],
                 "additionalProperties": False,
             },
-        }
+        },
     },
-    "required": ["options"],
+    "required": ["seen", "options"],
     "additionalProperties": False,
 }
 
-_CAPTION_SYSTEM = (
-    "Sos redactor de redes sociales de una agencia argentina. Escribís captions listos para publicar, "
-    "en español rioplatense neutro (salvo que la voz de la marca indique otra cosa), con la voz de la marca "
-    "que te pasan. Usá lo que se ve en las imágenes, pero no inventes datos, precios, promociones ni "
-    "afirmaciones que no estén en las imágenes, el borrador o el contexto de la marca. "
-    "Respetá el largo y el formato propios de cada red indicada. "
-    f"Devolvé {CAPTION_OPTIONS} opciones distintas entre sí, cada una con un enfoque breve (angle) de 2 a 5 palabras."
-)
+_CAPTION_SYSTEM = f"""Sos el redactor de redes sociales de una agencia argentina y escribís captions listos para publicar para una marca cliente.
+
+Cómo trabajás:
+1. Primero mirá la pieza (las imágenes o los fotogramas del video, en orden) y describí en "seen", en 2 a 4 oraciones, qué se ve concretamente: qué producto, objeto, lugar o persona aparece, materiales, colores, textos sobreimpresos, qué pasa en el video. Esa descripción es la base del caption.
+2. Después escribí {CAPTION_OPTIONS} captions distintos entre sí, cada uno con un enfoque breve ("angle", de 2 a 5 palabras).
+
+Reglas:
+- Cada caption tiene que hablar de lo que se ve en esta pieza puntual: nombrá el producto o la situación, sus detalles visibles y para qué sirve. Si alguien lee el caption sin ver la imagen, tiene que poder imaginarla.
+- Prohibido el relleno genérico que serviría para cualquier marca: "Te presentamos…", "Lo pensamos con cuidado…", "Hay cosas que se eligen…", "Mirá cada detalle", "forme parte de tu día a día". Si una frase podría ir en el post de otra marca, reescribila.
+- Copiá la voz de la marca: tono, largo, estructura, emojis, hashtags y llamados a la acción como en sus publicaciones anteriores (si te las paso, son la mejor referencia).
+- El pedido del usuario es una pista de qué destacar, no un texto para copiar literal.
+- No inventes precios, promociones, medidas, fechas ni datos que no estén en la pieza, el texto actual o el contexto de la marca.
+- Español rioplatense, salvo que la marca escriba distinto. Respetá el largo y el formato de cada red indicada."""
+
+VIDEO_FRAMES = 6
+VIDEO_MAX_BYTES = 300 * 1024 * 1024
+FRAME_WIDTH = 768
 
 
 @dataclass
@@ -146,13 +157,73 @@ class CaptionOption:
     angle: str
 
 
-def _image_blocks(assets) -> list:
+@dataclass
+class CaptionResult:
+    options: list
+    seen: str
+    media_seen: int
+
+
+def _jpeg_block(data: bytes) -> dict:
+    return {
+        "type": "image",
+        "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(data).decode()},
+    }
+
+
+def _video_frames(asset, count: int = VIDEO_FRAMES) -> list[bytes]:
+    """Download a video and pull ``count`` evenly spaced frames from it."""
+    import os
+    import tempfile
+
+    from apps.media_library.services import extract_video_frames, extract_video_metadata
+    from apps.media_library.storage import download_to_path
+
+    if not asset.file or (asset.file_size and asset.file_size > VIDEO_MAX_BYTES):
+        return []
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=f".{asset.file_extension or 'mp4'}", delete=False) as tmp:
+            tmp_path = tmp.name
+        download_to_path(asset.file, tmp_path)
+        duration = asset.duration or extract_video_metadata(tmp_path).get("duration_seconds") or 0
+        if not duration:
+            return []
+        timestamps = [round(duration * (i + 0.5) / count, 3) for i in range(count)]
+        return [f for f in extract_video_frames(tmp_path, timestamps, width=FRAME_WIDTH, timeout=30) if f]
+    except Exception:
+        LOG.warning("AI captions: could not read video %s", asset.id, exc_info=True)
+        return []
+    finally:
+        if tmp_path:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp_path)
+
+
+def _media_blocks(assets) -> tuple[list, int]:
+    """Content blocks for the post's media, and how many pieces made it in.
+
+    Videos go in as a few frames spread over their length, so the model
+    sees what happens in the reel and not just its cover.
+    """
+    from apps.media_library.models import MediaAsset
     from apps.media_library.previews import preview_source, render_preview_jpeg
 
-    blocks = []
-    for asset in assets:
-        if len(blocks) >= MAX_IMAGES:
-            break
+    blocks: list = []
+    seen = 0
+    for n, asset in enumerate(assets, start=1):
+        if asset.media_type == MediaAsset.MediaType.VIDEO:
+            frames = _video_frames(asset)
+            if not frames and asset.thumbnail:
+                with contextlib.suppress(Exception):
+                    frames = [render_preview_jpeg(asset.thumbnail)]
+            if frames:
+                seen += 1
+                blocks.append({"type": "text", "text": f"Pieza {n}: video, {len(frames)} fotogramas en orden."})
+                blocks.extend(_jpeg_block(f) for f in frames)
+            continue
+        if seen >= MAX_IMAGES:
+            continue
         source, _ = preview_source(asset)
         if source is None:
             continue
@@ -161,33 +232,38 @@ def _image_blocks(assets) -> list:
         except Exception:
             LOG.warning("AI captions: could not read media %s", asset.id, exc_info=True)
             continue
-        blocks.append(
-            {
-                "type": "image",
-                "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(data).decode()},
-            }
-        )
-    return blocks
+        seen += 1
+        blocks.append({"type": "text", "text": f"Pieza {n}: imagen."})
+        blocks.append(_jpeg_block(data))
+    return blocks, seen
 
 
-def generate_captions(
-    *, workspace, draft: str = "", instructions: str = "", platforms=(), assets=()
-) -> list[CaptionOption]:
-    """Propose caption options for a post, looking at its images."""
-    content = _image_blocks(assets)
+def _voice_examples(workspace, limit: int = 6) -> list[str]:
+    return [c[:1200] for c in recent_captions(workspace, limit=limit)]
+
+
+def generate_captions(*, workspace, draft: str = "", instructions: str = "", platforms=(), assets=()) -> CaptionResult:
+    """Propose caption options for a post, looking at its images and video frames."""
+    content, media_seen = _media_blocks(assets)
+    if assets and not media_seen:
+        raise AiUnavailableError("No pude abrir la imagen o el video de la publicación. Probá de nuevo en un rato.")
+    if not media_seen and not draft.strip():
+        raise AiUnavailableError("Subí la imagen o el video de la publicación para que la IA vea de qué se trata.")
     parts = [_brand_context(workspace)]
+    examples = _voice_examples(workspace)
+    if examples:
+        parts.append(
+            "Publicaciones anteriores de la marca (imitá su voz y formato, no su contenido):\n\n"
+            + "\n\n---\n\n".join(examples)
+        )
     if platforms:
         parts.append("Redes donde se publica: " + ", ".join(platforms))
     if draft.strip():
-        parts.append("Borrador o texto actual (mejoralo, conservando los datos):\n" + draft.strip())
-    else:
-        parts.append("No hay texto todavía: escribilo a partir de las imágenes y la marca.")
+        parts.append("Texto actual de la publicación (mejoralo, conservando los datos):\n" + draft.strip())
     if instructions.strip():
-        parts.append("Pedido del usuario: " + instructions.strip())
-    if not content and not draft.strip() and not instructions.strip():
-        raise AiUnavailableError("Subí una imagen o escribí una idea para que la IA tenga de dónde partir.")
+        parts.append("Pista del usuario sobre qué destacar: " + instructions.strip())
     content.append({"type": "text", "text": "\n\n".join(parts)})
-    data = _call_json(system=_CAPTION_SYSTEM, content=content, schema=_CAPTION_SCHEMA)
+    data = _call_json(system=_CAPTION_SYSTEM, content=content, schema=_CAPTION_SCHEMA, effort="medium", max_tokens=8000)
     options = [
         CaptionOption(caption=o["caption"].strip(), angle=o["angle"].strip())
         for o in data.get("options", [])
@@ -195,7 +271,9 @@ def generate_captions(
     ]
     if not options:
         raise AiUnavailableError("La IA no devolvió propuestas. Probá de nuevo.")
-    return options[:CAPTION_OPTIONS]
+    return CaptionResult(
+        options=options[:CAPTION_OPTIONS], seen=(data.get("seen") or "").strip(), media_seen=media_seen
+    )
 
 
 # ---------------------------------------------------------------------------

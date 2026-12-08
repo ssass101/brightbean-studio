@@ -641,15 +641,16 @@
                                 <div x-show="open" x-cloak x-transition @click.outside="open = false"
                                      class="absolute z-50 top-full mt-1 right-0 p-3 bg-white rounded-xl shadow-lg ring-1 ring-stone-200 w-[26rem] max-w-[calc(100vw-2rem)] max-h-[28rem] overflow-y-auto">
                                     {% if ai_enabled %}
-                                    <p class="text-xs text-stone-500 mb-2">La IA mira las imágenes cargadas, el texto actual y la voz de marca de {{ workspace.name }}.</p>
+                                    <p class="text-xs text-stone-500 mb-2">La IA mira la imagen o el video cargado, el texto actual y la voz de marca de {{ workspace.name }}.</p>
                                     <div class="flex gap-2">
                                         <input type="text" x-model="instructions" @keydown.enter.prevent="generate()"
-                                               placeholder="Opcional: qué querés destacar, tono, largo…"
+                                               placeholder="Opcional: qué destacar (ej.: lanzamiento, envío gratis)"
                                                class="form-input flex-1 text-sm">
                                         <button type="button" class="btn-brand text-xs py-1.5 px-3 whitespace-nowrap" :disabled="loading" @click="generate()"
                                                 x-text="loading ? 'Escribiendo…' : (options.length ? 'Otra vez' : 'Generar')"></button>
                                     </div>
                                     <p x-show="error" x-text="error" x-cloak class="text-xs mt-2 px-2 py-1.5 rounded-lg" style="background:#FEE2E2;color:#991B1B"></p>
+                                    <p x-show="seen && !loading" x-cloak class="text-xs text-stone-500 mt-2"><span class="font-semibold text-stone-600">Lo que vio la IA:</span> <span x-text="seen"></span></p>
                                     <template x-for="(opt, i) in options" :key="i">
                                         <div class="mt-2 p-2.5 rounded-lg border border-stone-200">
                                             <p class="text-[11px] font-semibold text-stone-400 mb-1" x-text="opt.angle"></p>
@@ -2379,7 +2380,7 @@
 <script nonce="{{ request.csp_nonce }}">
 function captionAi() {
     return {
-        open: false, loading: false, error: '', instructions: '', options: [],
+        open: false, loading: false, error: '', instructions: '', options: [], seen: '',
         async generate() {
             this.loading = true; this.error = '';
             const mediaIds = [...new Set([...document.querySelectorAll('#media-list [data-ai-asset]')].map(el => el.dataset.aiAsset))];
@@ -2396,6 +2397,7 @@ function captionAi() {
                 const data = await r.json().catch(() => ({}));
                 if (!r.ok) throw new Error(data.error || 'No se pudo generar el texto.');
                 this.options = data.options || [];
+                this.seen = data.seen || '';
             } catch (e) { this.error = e.message; }
             finally { this.loading = false; }
         },

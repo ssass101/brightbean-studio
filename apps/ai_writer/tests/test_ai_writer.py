@@ -1,9 +1,11 @@
 """In-app AI buttons: caption proposals and brand voice from history."""
 
 import json
+import shutil
 from types import SimpleNamespace
 from unittest import mock
 
+import pytest
 from django.test import override_settings
 from django.urls import reverse
 
@@ -56,6 +58,44 @@ class CaptionsViewTests(RoleAuthorizationBase):
         text = kwargs["messages"][0]["content"][-1]["text"]
         assert "Divertido" in text and "idea" in text and "corto" in text and "Instagram" in text
         assert kwargs["output_config"]["format"]["type"] == "json_schema"
+
+    def test_video_goes_in_as_frames_and_reports_what_it_saw(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from apps.media_library.models import MediaAsset
+
+        video = MediaAsset.objects.create(
+            organization=self.ws.organization,
+            workspace=self.ws,
+            uploaded_by=self.author,
+            file=SimpleUploadedFile("reel.mp4", b"x", content_type="video/mp4"),
+            filename="reel.mp4",
+            media_type="video",
+            mime_type="video/mp4",
+            file_size=1,
+        )
+        self._as("editor")
+        client, create = _fake_client({**CAPTIONS, "seen": "Una taza de cerámica verde"})
+        with (
+            mock.patch.object(services, "_client", return_value=client),
+            mock.patch.object(services, "_video_frames", return_value=[b"a", b"b", b"c"]),
+        ):
+            r = self._post({"instructions": "elproducto", "media_ids": [str(video.id)]})
+        assert r.status_code == 200
+        assert r.json()["seen"] == "Una taza de cerámica verde"
+        assert r.json()["media_seen"] == 1
+        blocks = create.call_args.kwargs["messages"][0]["content"]
+        assert sum(b["type"] == "image" for b in blocks) == 3
+        assert "video" in blocks[0]["text"]
+
+    def test_instructions_alone_are_not_enough(self):
+        self._as("editor")
+        client, create = _fake_client(CAPTIONS)
+        with mock.patch.object(services, "_client", return_value=client):
+            r = self._post({"instructions": "elproducto"})
+        assert r.status_code == 502
+        assert "imagen o el video" in r.json()["error"]
+        create.assert_not_called()
 
     def test_needs_something_to_start_from(self):
         self._as("editor")
@@ -132,3 +172,51 @@ class AiButtonsRenderTests(RoleAuthorizationBase):
         r = self.client.get(reverse("composer:compose_edit", kwargs={"workspace_id": self.ws.id, "post_id": post.id}))
         assert r.status_code == 200
         assert "Escribir con IA" in r.content.decode()
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+@pytest.mark.django_db
+def test_video_frames_are_extracted(settings, tmp_path):
+    import subprocess
+
+    from django.core.files.base import ContentFile
+
+    from apps.media_library.models import MediaAsset
+    from tests.test_member_role_authorization import _user
+
+    settings.MEDIA_ROOT = tmp_path
+    src = tmp_path / "src.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=320x240:rate=10",
+            "-t",
+            "2",
+            "-pix_fmt",
+            "yuv420p",
+            "-y",
+            str(src),
+        ],
+        check=True,
+    )
+    user = _user("v@x.test")
+    from apps.workspaces.models import Workspace
+
+    ws = Workspace.objects.filter(memberships__user=user).first()
+    asset = MediaAsset(
+        organization=ws.organization,
+        workspace=ws,
+        uploaded_by=user,
+        filename="reel.mp4",
+        media_type="video",
+        mime_type="video/mp4",
+        file_size=src.stat().st_size,
+    )
+    asset.file.save("reel.mp4", ContentFile(src.read_bytes()), save=True)
+    frames = services._video_frames(asset, count=3)
+    assert len(frames) == 3 and all(f[:2] == b"\xff\xd8" for f in frames)

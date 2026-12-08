@@ -50,7 +50,7 @@ def captions(request, workspace_id):
         assets = [found[m] for m in media_ids if m in found]
     platforms = [p for p in (data.get("platforms") or []) if isinstance(p, str)][:10]
     try:
-        options = services.generate_captions(
+        result = services.generate_captions(
             workspace=workspace,
             draft=str(data.get("draft") or "")[:10_000],
             instructions=str(data.get("instructions") or "")[:1000],
@@ -61,7 +61,13 @@ def captions(request, workspace_id):
         return _error(str(exc), 503)
     except services.AiUnavailableError as exc:
         return _error(str(exc), 502)
-    return JsonResponse({"options": [{"caption": o.caption, "angle": o.angle} for o in options]})
+    return JsonResponse(
+        {
+            "options": [{"caption": o.caption, "angle": o.angle} for o in result.options],
+            "seen": result.seen,
+            "media_seen": result.media_seen,
+        }
+    )
 
 
 @login_required
