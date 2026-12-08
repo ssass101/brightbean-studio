@@ -301,7 +301,18 @@ def update(request, post_id: uuid.UUID, payload: UpdatePostRequest):
     enforce_http_rate_limits(request, is_write=True)
     _require_perm(request, "create_posts")  # mirrors composer's create-or-edit perm
     post = _get_workspace_post(request, post_id)
+    post = apply_post_update(request, post, payload)
+    log_audit_entry(request, action="post.update", target_id=post.id, status_code=200)
+    return _post_to_response(request, post)
 
+
+def apply_post_update(request: HttpRequest, post: Post, payload: UpdatePostRequest) -> Post:
+    """Apply a PATCH payload to an already scope-checked post.
+
+    Shared by the REST route and the MCP ``update_draft`` tool so both
+    surfaces enforce the same editability, permission and media rules.
+    Raises ``HttpError`` on any rejection; returns the refreshed post.
+    """
     # Only allow updates while editable.
     if not post.is_editable:
         raise HttpError(409, f"Post is not editable in status {post.status}.")
@@ -404,8 +415,7 @@ def update(request, post_id: uuid.UUID, payload: UpdatePostRequest):
         sync_post_scheduled_at(post)
 
     post.refresh_from_db()
-    log_audit_entry(request, action="post.update", target_id=post.id, status_code=200)
-    return _post_to_response(request, post)
+    return post
 
 
 @router.post("/{post_id}/schedule", response=PostResponse, summary="Schedule a draft")

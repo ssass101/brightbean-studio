@@ -32,7 +32,7 @@ from apps.mcp.protocol import (
     dispatch,
     make_error,
 )
-from apps.mcp.tools import all_tools, get_tool
+from apps.mcp.tools import WORKSPACE_ARG, all_tools, get_tool
 
 router = Router(tags=["mcp"])
 
@@ -84,6 +84,11 @@ def _tools_call(params: dict, context: dict[str, Any]) -> dict:
     arguments = params.get("arguments") or {}
     if not isinstance(arguments, dict):
         raise JsonRpcError(INVALID_PARAMS, "tools/call: 'arguments' must be an object")
+    if tool.workspace_scoped and WORKSPACE_ARG in arguments:
+        arguments = dict(arguments)
+        workspace_id = arguments.pop(WORKSPACE_ARG)
+        if workspace_id not in (None, ""):
+            context = _context_for_workspace(context, workspace_id)
     # Validate against the tool's published ``inputSchema``. The schema
     # we advertise via ``tools/list`` is the contract clients see —
     # without this check it was a polite suggestion only, and clients
@@ -95,6 +100,63 @@ def _tools_call(params: dict, context: dict[str, Any]) -> dict:
     except _ToolValidationError as exc:
         raise JsonRpcError(INVALID_PARAMS, f"tools/call '{name}': {exc}") from exc
     return tool.handler(arguments, context)
+
+
+def _context_for_workspace(context: dict[str, Any], workspace_id: Any) -> dict[str, Any]:
+    """Return a tool context re-scoped to ``workspace_id``.
+
+    An OAuth caller acts as a person, so they may target any non-archived
+    workspace they hold a membership in, with that membership's permissions.
+    A ``bb_studio_`` key is bound to one workspace at issuance and can only
+    name that one. Unknown, archived and foreign workspaces all answer the
+    same "not found" so the endpoint doesn't reveal which IDs exist.
+
+    The request attributes are re-pointed too, so permission checks that read
+    ``request.workspace_membership`` and the audit/usage rows land on the
+    workspace the call actually acted on.
+    """
+    from uuid import UUID
+
+    from apps.api.auth import OAuthMcpActor, VirtualMembership
+
+    if not isinstance(workspace_id, str):
+        raise JsonRpcError(INVALID_PARAMS, f"{WORKSPACE_ARG} must be a string UUID")
+    try:
+        ws_uuid = UUID(workspace_id)
+    except ValueError as exc:
+        raise JsonRpcError(INVALID_PARAMS, f"{WORKSPACE_ARG} is not a valid UUID") from exc
+
+    actor = context["api_key"]
+    if str(actor.workspace_id) == str(ws_uuid):
+        return context
+    if not getattr(actor, "is_oauth", False):
+        raise JsonRpcError(
+            INVALID_PARAMS,
+            f"{WORKSPACE_ARG}: this API key is bound to a single workspace; connect via OAuth to switch workspaces",
+        )
+
+    from apps.members.models import WorkspaceMembership
+
+    membership = (
+        WorkspaceMembership.objects.select_related("workspace", "custom_role")
+        .filter(user_id=actor.issued_by_id, workspace_id=ws_uuid, workspace__is_archived=False)
+        .first()
+    )
+    if membership is None:
+        raise JsonRpcError(INVALID_PARAMS, f"{WORKSPACE_ARG}: workspace not found")
+
+    new_actor = OAuthMcpActor(user=actor.issued_by, membership=membership)
+    new_membership = VirtualMembership(
+        effective_permissions=new_actor.effective_permissions,
+        workspace=new_actor.workspace,
+        user=new_actor.issued_by,
+    )
+    request = context.get("request")
+    if request is not None:
+        request.api_key = new_actor
+        request.workspace = new_actor.workspace
+        request.workspace_membership = new_membership
+    return {**context, "api_key": new_actor, "workspace": new_actor.workspace, "membership": new_membership}
 
 
 class _ToolValidationError(ValueError):
@@ -183,6 +245,7 @@ def mcp_endpoint(request: HttpRequest):
             enforce_http_rate_limits(request, is_write=True)
             return JsonResponse(make_error(None, INVALID_REQUEST, "Empty batch"), status=400)
         responses = []
+        original_scope = {attr: getattr(request, attr) for attr in ("api_key", "workspace", "workspace_membership")}
         for msg in body:
             # One rate-limit charge per JSON-RPC message — agents that
             # batch 100 calls into one HTTP request still consume 100
@@ -194,6 +257,11 @@ def mcp_endpoint(request: HttpRequest):
             # JSON-RPC errors don't masquerade as successes in the log.
             audit_status = _status_for_response(r)
             _log_mcp_audit(request, msg, status_code=audit_status)
+            # A workspace_id on one message re-points the request (see
+            # ``_context_for_workspace``); put it back so the next message in
+            # the batch starts from the caller's own workspace again.
+            for attr, value in original_scope.items():
+                setattr(request, attr, value)
             if r is not None:
                 responses.append(r)
         if not responses:

@@ -29,14 +29,40 @@ class Tool:
     # ``apps.api.middleware._keeps_audit_row``). Defaults to False so a new
     # tool keeps its audit trail until someone decides it doesn't need one.
     read_only: bool = False
+    # Workspace-scoped tools accept an optional ``workspace_id`` argument
+    # (injected into the published schema and stripped by the transport
+    # before the handler runs) so one connection can act on any workspace
+    # the caller belongs to. Tools that span workspaces opt out.
+    workspace_scoped: bool = True
 
     def to_mcp_dict(self) -> dict:
         """Wire shape returned by ``tools/list`` per the MCP spec."""
         return {
             "name": self.name,
             "description": self.description,
-            "inputSchema": self.input_schema,
+            "inputSchema": self.published_schema(),
         }
+
+    def published_schema(self) -> dict:
+        """The input schema clients see, with ``workspace_id`` added when scoped."""
+        if not self.workspace_scoped:
+            return self.input_schema
+        schema = dict(self.input_schema)
+        props = dict(schema.get("properties") or {})
+        props[WORKSPACE_ARG] = WORKSPACE_ARG_SCHEMA
+        schema["properties"] = props
+        return schema
+
+
+WORKSPACE_ARG = "workspace_id"
+WORKSPACE_ARG_SCHEMA = {
+    "type": "string",
+    "format": "uuid",
+    "description": (
+        "Optional. ID of the workspace (client/brand) to act on, from list_workspaces. "
+        "Omit to use the caller's current workspace."
+    ),
+}
 
 
 _REGISTRY: dict[str, Tool] = {}

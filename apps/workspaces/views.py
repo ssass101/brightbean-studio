@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.media_library.validators import image_upload_name
@@ -48,6 +49,38 @@ def workspace_create(request):
     request.user.save(update_fields=["last_workspace_id"])
 
     return redirect("calendar:calendar", workspace_id=workspace.id)
+
+
+def _split_list(raw: str, *, max_items: int = 50) -> list[str]:
+    """Split a comma / newline separated field into a clean, de-duplicated list."""
+    import re
+
+    items: list[str] = []
+    for part in re.split(r"[,\n]", raw or ""):
+        part = part.strip()
+        if part and part not in items:
+            items.append(part[:100])
+    return items[:max_items]
+
+
+def _save_brand_voice(workspace, data) -> None:
+    from django.utils import timezone
+
+    for field in Workspace.BRAND_VOICE_TEXT_FIELDS:
+        setattr(workspace, field, (data.get(field) or "").strip()[:2000])
+    workspace.brand_keywords = _split_list(data.get("brand_keywords", ""))
+    hashtags = _split_list((data.get("default_hashtags") or "").replace(" ", ","))
+    workspace.default_hashtags = [h if h.startswith("#") else f"#{h}" for h in hashtags]
+    workspace.brand_voice_updated_at = timezone.now()
+    workspace.save(
+        update_fields=[
+            *Workspace.BRAND_VOICE_TEXT_FIELDS,
+            "brand_keywords",
+            "default_hashtags",
+            "brand_voice_updated_at",
+            "updated_at",
+        ]
+    )
 
 
 @login_required
@@ -113,6 +146,11 @@ def workspace_settings(request, workspace_id):
         # clients included, rename the workspace and replace its logo.
         if not can_edit_settings:
             raise PermissionDenied("You do not have permission to change workspace settings.")
+
+        if action == "save_brand_voice":
+            _save_brand_voice(workspace, request.POST)
+            messages.success(request, "Voz de marca guardada.")
+            return redirect(reverse("workspaces:settings", kwargs={"workspace_id": workspace.id}) + "#voz-de-marca")
 
         name = request.POST.get("name", "").strip()
 

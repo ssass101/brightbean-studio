@@ -75,6 +75,76 @@
         </div>
     </form>
 
+    <hr class="my-10" style="border-color: var(--border);">
+
+    <!-- Brand voice section -->
+    <form method="POST" id="voz-de-marca" class="mb-10">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_brand_voice">
+        <h3 class="text-base font-semibold mb-1" style="color: var(--text-primary);">Voz de marca</h3>
+        <p class="text-sm mb-6" style="color: var(--text-secondary); max-width: 520px;">
+            Cómo escribe esta marca. Claude, ChatGPT y otras IA conectadas leen este perfil para que los captions salgan con la voz del cliente.
+            También podés pedirle a la IA que lo arme a partir de las publicaciones anteriores y después ajustarlo acá.
+            {% if workspace.brand_voice_updated_at %}<span style="color: var(--text-tertiary);">Última actualización: {{ workspace.brand_voice_updated_at|date:"d/m/Y H:i" }}.</span>{% endif %}
+        </p>
+        <div class="mb-5">
+            <label for="brand_tone" class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">Tono</label>
+            <p class="text-xs mb-2" style="color: var(--text-tertiary);">Por ejemplo: cercano y descontracturado, con humor; o profesional y técnico.</p>
+            <textarea id="brand_tone" name="brand_tone" rows="3" maxlength="2000"{% if not can_edit_settings %} disabled{% endif %}
+                      class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
+                          style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.brand_tone }}</textarea>
+        </div>
+        <div class="mb-5">
+            <label for="brand_audience" class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">Público</label>
+            <p class="text-xs mb-2" style="color: var(--text-tertiary);">A quién le habla la marca.</p>
+            <textarea id="brand_audience" name="brand_audience" rows="2" maxlength="2000"{% if not can_edit_settings %} disabled{% endif %}
+                      class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
+                          style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.brand_audience }}</textarea>
+        </div>
+        <div class="mb-5">
+            <label for="brand_caption_style" class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">Estilo de captions</label>
+            <p class="text-xs mb-2" style="color: var(--text-tertiary);">Largo, estructura, saltos de línea, llamados a la acción.</p>
+            <textarea id="brand_caption_style" name="brand_caption_style" rows="3" maxlength="2000"{% if not can_edit_settings %} disabled{% endif %}
+                      class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
+                          style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.brand_caption_style }}</textarea>
+        </div>
+        <div class="mb-5">
+            <label for="brand_emoji_usage" class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">Uso de emojis</label>
+            <p class="text-xs mb-2" style="color: var(--text-tertiary);">Cuántos, cuáles y dónde.</p>
+            <textarea id="brand_emoji_usage" name="brand_emoji_usage" rows="2" maxlength="2000"{% if not can_edit_settings %} disabled{% endif %}
+                      class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
+                          style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.brand_emoji_usage }}</textarea>
+        </div>
+        <div class="mb-5">
+            <label for="brand_keywords" class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">Palabras clave</label>
+            <p class="text-xs mb-2" style="color: var(--text-tertiary);">Separadas por coma.</p>
+            <textarea id="brand_keywords" name="brand_keywords" rows="2" maxlength="2000"{% if not can_edit_settings %} disabled{% endif %}
+                      class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
+                          style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.brand_keywords|join:', ' }}</textarea>
+        </div>
+        <div class="mb-5">
+            <label for="default_hashtags" class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">Hashtags frecuentes</label>
+            <p class="text-xs mb-2" style="color: var(--text-tertiary);">Separados por coma o espacio.</p>
+            <textarea id="default_hashtags" name="default_hashtags" rows="2" maxlength="2000"{% if not can_edit_settings %} disabled{% endif %}
+                      class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
+                          style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.default_hashtags|join:' ' }}</textarea>
+        </div>
+        <div class="mb-5">
+            <label for="brand_avoid" class="block text-sm font-semibold mb-1" style="color: var(--text-primary);">Qué evitar</label>
+            <p class="text-xs mb-2" style="color: var(--text-tertiary);">Palabras, temas o estilos que esta marca no usa.</p>
+            <textarea id="brand_avoid" name="brand_avoid" rows="2" maxlength="2000"{% if not can_edit_settings %} disabled{% endif %}
+                      class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
+                          style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.brand_avoid }}</textarea>
+        </div>
+        {% if can_edit_settings %}
+        <button type="submit"
+                class="btn-neutral px-5 py-2 text-sm font-medium rounded-full cursor-pointer whitespace-nowrap"
+                style="background: var(--neutral-100); color: var(--text-primary);">
+            Guardar voz de marca
+        </button>
+        {% endif %}
+    </form>
+
     {% if is_owner_or_manager %}
     <hr class="my-10" style="border-color: var(--border);">
 
