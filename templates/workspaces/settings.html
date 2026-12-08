@@ -78,7 +78,7 @@
     <hr class="my-10" style="border-color: var(--border);">
 
     <!-- Brand voice section -->
-    <form method="POST" id="voz-de-marca" class="mb-10" x-data="brandVoiceAi()">
+    <form method="POST" id="voz-de-marca" class="mb-10" x-data="brandVoiceAi()" @input="dirty = true" @submit="dirty = false">
         {% csrf_token %}
         <input type="hidden" name="action" value="save_brand_voice">
         <div class="flex items-start justify-between gap-4 mb-1">
@@ -150,11 +150,14 @@
                           style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.brand_avoid }}</textarea>
         </div>
         {% if can_edit_settings %}
-        <button type="submit"
-                class="btn-neutral px-5 py-2 text-sm font-medium rounded-full cursor-pointer whitespace-nowrap"
-                style="background: var(--neutral-100); color: var(--text-primary);">
-            Guardar voz de marca
-        </button>
+        <div class="flex items-center gap-3">
+            <button type="submit"
+                    class="btn-neutral px-5 py-2 text-sm font-medium rounded-full cursor-pointer whitespace-nowrap"
+                    :style="dirty ? 'background: var(--brand-600, #2563eb); color: #fff;' : 'background: var(--neutral-100); color: var(--text-primary);'">
+                Guardar voz de marca
+            </button>
+            <span x-show="dirty" x-cloak class="text-sm" style="color: #92400E;">Tenés cambios sin guardar en la voz de marca.</span>
+        </div>
         {% endif %}
     </form>
 
@@ -325,6 +328,14 @@ function brandVoiceAi() {
         loading: false,
         message: '',
         isError: false,
+        dirty: false,
+        init() {
+            // The page has several forms; saving another one (e.g. the name)
+            // reloads the page and would silently drop an unsaved proposal.
+            window.addEventListener('beforeunload', (e) => {
+                if (this.dirty) { e.preventDefault(); e.returnValue = ''; }
+            });
+        },
         async fetchProposal() {
             {% if not ai_enabled %}
             this.isError = true;
@@ -348,8 +359,9 @@ function brandVoiceAi() {
                 set('brand_keywords', (p.keywords || []).join(', '));
                 set('default_hashtags', (p.hashtags || []).join(' '));
                 set('brand_avoid', p.avoid);
+                this.dirty = true;
                 this.isError = false;
-                this.message = 'Propuesta armada a partir de ' + p.sample_count + ' publicaciones. Revisala, corregí lo que quieras y tocá "Guardar voz de marca".';
+                this.message = 'Propuesta armada a partir de ' + p.sample_count + ' publicaciones. Revisala, corregí lo que quieras y tocá "Guardar voz de marca" (abajo de todo) para que no se pierda.';
             } catch (e) {
                 this.isError = true; this.message = e.message;
             } finally { this.loading = false; }
