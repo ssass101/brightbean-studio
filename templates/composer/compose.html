@@ -8,6 +8,21 @@
 
 {% block extra_head %}
 <style>
+    /* ── Escribir con IA: animación de carga ─────────────────── */
+    .ai-thumb { position: relative; width: 92px; height: 128px; flex: none; border-radius: 10px; overflow: hidden; background: #0C0A09; }
+    .ai-thumb img, .ai-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ai-beam { position: absolute; left: 0; right: 0; height: 30%; background: linear-gradient(rgba(96,165,250,0), rgba(96,165,250,.55) 85%, #93C5FD); border-bottom: 2px solid #BFDBFE; animation: ai-scan 1.8s ease-in-out infinite; }
+    .ai-sk { background: linear-gradient(90deg, #F1F5F9 0, #E2E8F0 40%, #F1F5F9 80%); background-size: 600px 100%; animation: ai-shimmer 1.4s linear infinite; border-radius: 6px; }
+    .ai-dot { width: 20px; height: 20px; flex: none; box-sizing: border-box; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; }
+    .ai-dot-done { background: #2563EB; }
+    .ai-dot-todo { border: 2px solid #E7E5E4; }
+    .ai-spin { border: 2.5px solid #BFDBFE; border-top-color: #2563EB; animation: ai-rot .8s linear infinite; }
+    .ai-twinkle { animation: ai-twinkle 1.6s ease-in-out infinite; transform-origin: center; }
+    @keyframes ai-scan { 0% { top: -30%; } 100% { top: 100%; } }
+    @keyframes ai-shimmer { 0% { background-position: -300px 0; } 100% { background-position: 300px 0; } }
+    @keyframes ai-rot { to { transform: rotate(360deg); } }
+    @keyframes ai-twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.8) rotate(20deg); opacity: .7; } }
+    @media (prefers-reduced-motion: reduce) { .ai-beam, .ai-sk, .ai-spin, .ai-twinkle { animation: none; } }
     /* ── Composer-specific overrides ──────────────────────────── */
     /* Remove parent padding/overflow so the composer can fill the full area */
     main:has(.composer-main) { padding: 0 !important; overflow: hidden !important; }
@@ -639,26 +654,91 @@
                                     Escribir con IA
                                 </button>
                                 <div x-show="open" x-cloak x-transition @click.outside="open = false"
-                                     class="absolute z-50 top-full mt-1 right-0 p-3 bg-white rounded-xl shadow-lg ring-1 ring-stone-200 w-[26rem] max-w-[calc(100vw-2rem)] max-h-[28rem] overflow-y-auto">
+                                     class="ai-pop absolute z-50 top-full mt-1 right-0 p-4 bg-white rounded-xl shadow-lg ring-1 ring-stone-200 w-[26rem] max-w-[calc(100vw-2rem)]">
                                     {% if ai_enabled %}
-                                    <p class="text-xs text-stone-500 mb-2">La IA mira la imagen o el video cargado, el texto actual y la voz de marca de {{ workspace.name }}.</p>
-                                    <div class="flex gap-2">
-                                        <input type="text" x-model="instructions" @keydown.enter.prevent="generate()"
-                                               placeholder="Opcional: qué destacar (ej.: lanzamiento, envío gratis)"
-                                               class="form-input flex-1 text-sm">
-                                        <button type="button" class="btn-brand text-xs py-1.5 px-3 whitespace-nowrap" :disabled="loading" @click="generate()"
-                                                x-text="loading ? 'Escribiendo…' : (options.length ? 'Otra vez' : 'Generar')"></button>
-                                    </div>
-                                    <p x-show="error" x-text="error" x-cloak class="text-xs mt-2 px-2 py-1.5 rounded-lg" style="background:#FEE2E2;color:#991B1B"></p>
-                                    <p x-show="seen && !loading" x-cloak class="text-xs text-stone-500 mt-2"><span class="font-semibold text-stone-600">Lo que vio la IA:</span> <span x-text="seen"></span></p>
-                                    <template x-for="(opt, i) in options" :key="i">
-                                        <div class="mt-2 p-2.5 rounded-lg border border-stone-200">
-                                            <p class="text-[11px] font-semibold text-stone-400 mb-1" x-text="opt.angle"></p>
-                                            <p class="text-sm text-stone-700 whitespace-pre-line" x-text="opt.caption"></p>
-                                            <button type="button" class="mt-2 text-xs font-semibold py-1 px-3 rounded-full border border-stone-200 hover:border-stone-300"
-                                                    @click="caption = opt.caption; open = false; $nextTick(() => { if (typeof debouncedPreviewUpdate === 'function') debouncedPreviewUpdate(); })">Usar este</button>
+                                    {# Estado inicial: todavía no se generó nada #}
+                                    <div x-show="!loading && !options.length">
+                                        <p class="text-xs text-stone-500 mb-2">La IA mira la imagen o el video cargado, el texto actual y la voz de marca de {{ workspace.name }}.</p>
+                                        <div class="flex gap-2">
+                                            <input type="text" x-model="instructions" @keydown.enter.prevent="generate()"
+                                                   placeholder="Opcional: qué destacar (ej.: lanzamiento, envío gratis)"
+                                                   class="form-input flex-1 text-sm">
+                                            <button type="button" class="btn-brand text-xs py-1.5 px-3 whitespace-nowrap" @click="generate()">Generar</button>
                                         </div>
-                                    </template>
+                                    </div>
+
+                                    {# Cargando: miniatura escaneada + pasos + esqueleto de las opciones #}
+                                    <div x-show="loading" x-cloak>
+                                        <div class="flex items-center gap-2 mb-3">
+                                            <svg class="ai-twinkle w-[18px] h-[18px]" viewBox="0 0 24 24" fill="#2563EB" aria-hidden="true"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>
+                                            <span class="text-sm font-semibold text-stone-800">Escribiendo para {{ workspace.name }}</span>
+                                            <span class="ml-auto text-xs text-stone-500 tabular-nums" x-text="elapsed + ' s'"></span>
+                                        </div>
+                                        <div class="flex gap-3.5 items-center">
+                                            <div class="ai-thumb">
+                                                <template x-if="thumb && thumbIsVideo"><video :src="thumb" muted preload="metadata"></video></template>
+                                                <template x-if="thumb && !thumbIsVideo"><img :src="thumb" alt=""></template>
+                                                <div class="ai-beam"></div>
+                                            </div>
+                                            <div class="flex-1 flex flex-col gap-3">
+                                                <template x-for="(label, i) in stepLabels" :key="i">
+                                                    <div class="flex items-center gap-2.5">
+                                                        <span x-show="i < step" class="ai-dot ai-dot-done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+                                                        <span x-show="i === step" class="ai-dot ai-spin"></span>
+                                                        <span x-show="i > step" class="ai-dot ai-dot-todo"></span>
+                                                        <span class="text-[13px]" :class="i === step ? 'font-semibold text-stone-800' : (i < step ? 'text-stone-700' : 'text-stone-400')" x-text="label"></span>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div class="mt-3.5 pt-3 border-t border-stone-100 flex flex-col gap-2.5">
+                                            <div class="flex gap-1.5"><div class="ai-sk w-[84px] h-[30px] rounded-full"></div><div class="ai-sk w-[84px] h-[30px] rounded-full"></div><div class="ai-sk w-[84px] h-[30px] rounded-full"></div></div>
+                                            <div class="ai-sk h-3 w-full"></div><div class="ai-sk h-3 w-[94%]"></div><div class="ai-sk h-3 w-[70%]"></div>
+                                        </div>
+                                        <p class="text-xs text-stone-500 mt-3">Suele tardar entre 15 y 30 segundos.</p>
+                                    </div>
+
+                                    {# Resultado: pestañas + una sola caja de texto #}
+                                    <div x-show="!loading && options.length" x-cloak>
+                                        <div class="flex items-center gap-2 mb-3">
+                                            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="#2563EB" aria-hidden="true"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>
+                                            <span class="text-sm font-semibold text-stone-800" x-text="options.length + (options.length === 1 ? ' opción' : ' opciones') + ' para {{ workspace.name|escapejs }}'"></span>
+                                            <button type="button" x-show="seen" @click="showSeen = !showSeen"
+                                                    class="ml-auto text-xs text-stone-600 bg-stone-100 hover:bg-stone-200 rounded-full px-2.5 py-1">Lo que vio la IA</button>
+                                        </div>
+                                        <p x-show="showSeen && seen" x-cloak x-text="seen" class="text-xs text-stone-600 bg-stone-50 rounded-lg px-2.5 py-2 mb-3"></p>
+                                        <div role="tablist" aria-label="Opciones" class="grid gap-1 bg-stone-100 rounded-[10px] p-1"
+                                             :style="'grid-template-columns: repeat(' + options.length + ', minmax(0, 1fr))'">
+                                            <template x-for="(opt, i) in options" :key="i">
+                                                <button type="button" role="tab" :aria-selected="i === sel" @click="sel = i"
+                                                        class="rounded-[7px] px-1.5 py-2 text-[13px] font-semibold truncate transition-colors"
+                                                        :class="i === sel ? 'bg-white text-blue-700 shadow-sm' : 'text-stone-600 hover:text-stone-800'"
+                                                        x-text="(i + 1) + ' · ' + (opt.angle || 'Opción')"></button>
+                                            </template>
+                                        </div>
+                                        <div class="mt-3 h-44 overflow-y-auto border border-stone-200 rounded-[10px] px-3.5 py-3 text-sm leading-relaxed text-stone-800 whitespace-pre-line"
+                                             x-text="options[sel] ? options[sel].caption : ''"></div>
+                                        <div class="flex items-center gap-2 mt-3">
+                                            <button type="button" aria-label="Opción anterior" @click="sel = (sel + options.length - 1) % options.length"
+                                                    class="w-9 h-9 rounded-full border border-stone-200 hover:border-stone-300 flex items-center justify-center">
+                                                <svg class="w-4 h-4 text-stone-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+                                            </button>
+                                            <button type="button" aria-label="Opción siguiente" @click="sel = (sel + 1) % options.length"
+                                                    class="w-9 h-9 rounded-full border border-stone-200 hover:border-stone-300 flex items-center justify-center">
+                                                <svg class="w-4 h-4 text-stone-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>
+                                            </button>
+                                            <span class="text-xs text-stone-500 tabular-nums" x-text="(options[sel] ? options[sel].caption.length : 0) + ' caracteres'"></span>
+                                            <button type="button" class="btn-brand text-xs py-2 px-4 ml-auto"
+                                                    @click="caption = options[sel].caption; open = false; $nextTick(() => { if (typeof debouncedPreviewUpdate === 'function') debouncedPreviewUpdate(); })">Usar esta</button>
+                                        </div>
+                                        <div class="flex gap-2 mt-3 pt-3 border-t border-stone-100">
+                                            <input type="text" x-model="instructions" @keydown.enter.prevent="generate()"
+                                                   placeholder="Pedile un cambio: más corto, con precio…"
+                                                   class="form-input flex-1 text-sm">
+                                            <button type="button" class="text-xs font-semibold py-1.5 px-3 rounded-lg border border-stone-200 hover:border-stone-300 text-stone-700 whitespace-nowrap" @click="generate()">Otra vez</button>
+                                        </div>
+                                    </div>
+                                    <p x-show="error && !loading" x-text="error" x-cloak class="text-xs mt-2 px-2 py-1.5 rounded-lg" style="background:#FEE2E2;color:#991B1B"></p>
                                     {% else %}
                                     <p class="text-sm text-stone-600">La IA todavía no está activada. Para activarla hay que cargar la clave <code>ANTHROPIC_API_KEY</code> en las variables de Railway.</p>
                                     {% endif %}
@@ -2380,9 +2460,27 @@
 <script nonce="{{ request.csp_nonce }}">
 function captionAi() {
     return {
-        open: false, loading: false, error: '', instructions: '', options: [], seen: '',
+        open: false, loading: false, error: '', instructions: '', options: [], seen: '', showSeen: false,
+        sel: 0, step: 0, elapsed: 0, thumb: '', thumbIsVideo: false, _timer: null,
+        stepLabels: ['Mirando la imagen o el video', 'Leyendo la voz de marca', 'Escribiendo 3 opciones'],
+        // El servidor no informa en qué paso va: los pasos avanzan por tiempo,
+        // aproximando lo que tarda cada parte (visión, contexto, redacción).
+        _startProgress() {
+            this.elapsed = 0; this.step = 0;
+            const first = document.querySelector('#media-list [data-ai-asset] video, #media-list [data-ai-asset] img');
+            this.thumb = first ? first.getAttribute('src') : '';
+            this.thumbIsVideo = !!(first && first.tagName === 'VIDEO');
+            clearInterval(this._timer);
+            this._timer = setInterval(() => {
+                this.elapsed += 1;
+                this.step = this.elapsed < 6 ? 0 : (this.elapsed < 13 ? 1 : 2);
+            }, 1000);
+        },
+        _stopProgress() { clearInterval(this._timer); this._timer = null; },
         async generate() {
-            this.loading = true; this.error = '';
+            if (this.loading) return;
+            this.loading = true; this.error = ''; this.showSeen = false;
+            this._startProgress();
             const mediaIds = [...new Set([...document.querySelectorAll('#media-list [data-ai-asset]')].map(el => el.dataset.aiAsset))];
             const platforms = [...new Set((this.selectedAccounts || []).map(id => {
                 const el = document.querySelector('[data-ai-account="' + id + '"]');
@@ -2398,8 +2496,9 @@ function captionAi() {
                 if (!r.ok) throw new Error(data.error || 'No se pudo generar el texto.');
                 this.options = data.options || [];
                 this.seen = data.seen || '';
+                this.sel = 0;
             } catch (e) { this.error = e.message; }
-            finally { this.loading = false; }
+            finally { this._stopProgress(); this.loading = false; }
         },
     };
 }
