@@ -7,6 +7,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.ai_writer.services import is_configured as ai_is_configured
 from apps.media_library.validators import image_upload_name
 from apps.members.decorators import require_org_role
 from apps.members.models import OrgMembership, WorkspaceMembership
@@ -203,6 +204,7 @@ def workspace_settings(request, workspace_id):
             "can_edit_settings": can_edit_settings,
             "can_archive": can_archive,
             "can_delete": can_delete,
+            "ai_enabled": ai_is_configured(),
         },
     )
 

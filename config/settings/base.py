@@ -75,6 +75,7 @@ LOCAL_APPS = [
     "apps.api",
     "apps.mcp",
     "apps.oauth_server",
+    "apps.ai_writer",
     "apps.analytics",
     "theme",
 ]
@@ -685,6 +686,11 @@ RATELIMIT_USE_CACHE = "default"
 #   MCP_OAUTH_ISSUER_URL — origin of the OAuth Authorization Server (where
 #     /oauth/authorize/ sends unauthenticated users to log in via allauth).
 MCP_PUBLIC_BASE_URL = env("MCP_PUBLIC_BASE_URL", default=APP_URL).rstrip("/")
+# In-app AI writing assistant (apps.ai_writer): caption proposals and brand
+# voice from past posts. Without a key the AI buttons explain how to enable it.
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+AI_MODEL = env("AI_MODEL", default="claude-opus-5-5")
+
 MCP_OAUTH_ISSUER_URL = env("MCP_OAUTH_ISSUER_URL", default=APP_URL).rstrip("/")
 
 OAUTH2_PROVIDER = {

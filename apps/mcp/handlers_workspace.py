@@ -10,7 +10,6 @@ the way the web UI and REST do, and returns MCP content blocks.
 from __future__ import annotations
 
 import base64
-import io
 import json
 import logging
 from typing import Any
@@ -31,6 +30,7 @@ from apps.mcp.handlers import (
 )
 from apps.mcp.protocol import INVALID_PARAMS, JsonRpcError
 from apps.mcp.tools import Tool, register_tool
+from apps.media_library.previews import preview_source, render_preview_jpeg
 
 LOG = logging.getLogger(__name__)
 
@@ -237,30 +237,6 @@ register_tool(
 # Tool: view_media — the image itself, so the assistant can look at it
 # ---------------------------------------------------------------------------
 
-# Long edge Claude's vision models work at best; larger images are
-# downscaled by the client anyway, so sending more only costs bandwidth.
-_PREVIEW_MAX_EDGE = 1568
-# Don't pull huge originals into the web worker's memory for a preview.
-_PREVIEW_MAX_SOURCE_BYTES = 40 * 1024 * 1024
-
-
-def _render_preview(field_file) -> tuple[str, str]:
-    """Read an image from storage and return (base64 JPEG, mime type)."""
-    from PIL import Image, ImageOps
-
-    with field_file.open("rb") as fh:
-        img = Image.open(fh)
-        img = ImageOps.exif_transpose(img)
-        img.thumbnail((_PREVIEW_MAX_EDGE, _PREVIEW_MAX_EDGE))
-        if img.mode not in ("RGB", "L"):
-            background = Image.new("RGB", img.size, (255, 255, 255))
-            rgba = img.convert("RGBA")
-            background.paste(rgba, mask=rgba.split()[-1])
-            img = background
-        out = io.BytesIO()
-        img.convert("RGB").save(out, format="JPEG", quality=85)
-    return base64.b64encode(out.getvalue()).decode("ascii"), "image/jpeg"
-
 
 def _view_media(args: dict, context: dict[str, Any]) -> dict:
     from apps.media_library.models import MediaAsset
@@ -278,22 +254,14 @@ def _view_media(args: dict, context: dict[str, Any]) -> dict:
             content.append({"type": "text", "text": f"{mid}: media asset not found"})
             continue
         meta = _serialize_media(asset)
-        source = None
-        is_thumbnail = False
+        source, is_thumbnail = preview_source(asset)
         note = ""
-        if asset.media_type in (MediaAsset.MediaType.IMAGE, MediaAsset.MediaType.GIF) and asset.file:
-            if asset.file_size and asset.file_size > _PREVIEW_MAX_SOURCE_BYTES:
-                if asset.thumbnail:
-                    source, is_thumbnail = asset.thumbnail, True
-                else:
-                    note = "image too large to preview"
-            else:
-                source = asset.file
-        elif asset.thumbnail:
-            # Videos (and anything else with a poster frame): show the thumbnail.
-            source, is_thumbnail = asset.thumbnail, True
-        if source is None and not note:
-            note = "no preview available for this media type"
+        if source is None:
+            note = (
+                "image too large to preview"
+                if asset.media_type in (MediaAsset.MediaType.IMAGE, MediaAsset.MediaType.GIF) and asset.file
+                else "no preview available for this media type"
+            )
         info = {
             "id": meta["id"],
             "filename": meta["filename"],
@@ -310,7 +278,7 @@ def _view_media(args: dict, context: dict[str, Any]) -> dict:
         if source is None:
             continue
         try:
-            data, mime = _render_preview(source)
+            data, mime = base64.b64encode(render_preview_jpeg(source)).decode("ascii"), "image/jpeg"
         except Exception:
             LOG.warning("view_media: could not render preview for asset %s", asset.id, exc_info=True)
             content.append({"type": "text", "text": f"{mid}: could not load the image"})

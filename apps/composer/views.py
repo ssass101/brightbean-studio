@@ -24,6 +24,7 @@ from django.utils.html import strip_tags
 from django.utils.text import get_text_list
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.ai_writer.services import is_configured as ai_is_configured
 from apps.common.validators import (
     is_safe_url,
     parse_and_truncate_tag_string,
@@ -1002,6 +1003,7 @@ def compose(request, workspace_id, post_id=None):
         "char_limits": char_limits,
         "default_first_comment": default_first_comment,
         "default_hashtags": json.dumps(default_hashtags),
+        "ai_enabled": ai_is_configured(),
         "can_publish": can_publish,
         "can_approve": can_approve,
         "can_view_internal_notes": can_view_internal_notes,

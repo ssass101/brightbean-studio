@@ -1,0 +1,85 @@
+"""JSON endpoints behind the in-app AI buttons."""
+
+from __future__ import annotations
+
+import json
+import logging
+
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+
+from apps.members.decorators import require_permission
+from apps.members.models import WorkspaceMembership
+
+from . import services
+
+LOG = logging.getLogger(__name__)
+
+
+def _body(request) -> dict:
+    try:
+        data = json.loads(request.body or b"{}")
+    except (ValueError, UnicodeDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _error(message: str, status: int = 400) -> JsonResponse:
+    return JsonResponse({"error": message}, status=status)
+
+
+@login_required
+@require_POST
+@require_permission("create_posts")
+def captions(request, workspace_id):
+    from apps.media_library.models import MediaAsset
+
+    workspace = request.workspace_membership.workspace
+    data = _body(request)
+    media_ids = [m for m in (data.get("media_ids") or []) if isinstance(m, str)][: services.MAX_IMAGES]
+    assets = []
+    if media_ids:
+        found = {
+            str(a.id): a
+            for a in MediaAsset.objects.for_workspace_with_shared(
+                workspace_id=workspace.id, organization_id=workspace.organization_id
+            ).filter(id__in=media_ids)
+        }
+        assets = [found[m] for m in media_ids if m in found]
+    platforms = [p for p in (data.get("platforms") or []) if isinstance(p, str)][:10]
+    try:
+        options = services.generate_captions(
+            workspace=workspace,
+            draft=str(data.get("draft") or "")[:10_000],
+            instructions=str(data.get("instructions") or "")[:1000],
+            platforms=platforms,
+            assets=assets,
+        )
+    except services.AiNotConfiguredError as exc:
+        return _error(str(exc), 503)
+    except services.AiUnavailableError as exc:
+        return _error(str(exc), 502)
+    return JsonResponse({"options": [{"caption": o.caption, "angle": o.angle} for o in options]})
+
+
+@login_required
+@require_POST
+def brand_voice(request, workspace_id):
+    membership = request.workspace_membership
+    if membership is None:
+        raise PermissionDenied
+    can_edit = membership.workspace_role in (
+        WorkspaceMembership.WorkspaceRole.OWNER,
+        WorkspaceMembership.WorkspaceRole.MANAGER,
+    ) or membership.effective_permissions.get("manage_workspace_settings", False)
+    if not can_edit:
+        raise PermissionDenied("You do not have permission to change workspace settings.")
+    try:
+        proposal = services.propose_brand_voice(membership.workspace)
+    except services.AiNotConfiguredError as exc:
+        return _error(str(exc), 503)
+    except services.AiUnavailableError as exc:
+        return _error(str(exc), 502)
+    return JsonResponse({"proposal": proposal})

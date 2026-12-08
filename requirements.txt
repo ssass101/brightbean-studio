@@ -67,3 +67,7 @@ factory-boy>=3.3,<4.0
 
 # Monitoring
 sentry-sdk[django]>=2.13,<3.0
+
+# In-app AI writing assistant (apps.ai_writer) — caption proposals and
+# brand voice. Needs ANTHROPIC_API_KEY; without it the buttons stay off.
+anthropic>=2.18,<3.0

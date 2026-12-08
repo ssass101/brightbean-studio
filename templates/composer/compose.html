@@ -442,7 +442,7 @@
                 <!-- Platform account pills -->
                 <div class="flex items-center gap-2 flex-wrap">
                     {% for account in social_accounts %}
-                    <label class="acct-pill"
+                    <label class="acct-pill" data-ai-account="{{ account.id }}" data-ai-platform="{{ account.get_platform_display|default:account.platform }}"
                            :class="{ 'selected': selectedAccounts.includes('{{ account.id }}') }"
                            @click="toggleAccount('{{ account.id }}')">
                         <span class="checkmark">
@@ -627,6 +627,40 @@
                                             Guardar plantilla
                                         </button>
                                     </div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            {% if not post_is_readonly %}
+                            <div x-data="captionAi()" @keydown.escape.window="open = false">
+                                <button type="button" @click="open = !open"
+                                        class="text-xs font-semibold py-1.5 px-3 rounded-full border transition-colors flex items-center gap-1"
+                                        style="border-color: var(--brand-500, #2563eb); color: var(--brand-600, #1d4ed8); background: var(--brand-50, #eff6ff);">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>
+                                    Escribir con IA
+                                </button>
+                                <div x-show="open" x-cloak x-transition @click.outside="open = false"
+                                     class="absolute z-50 top-full mt-1 right-0 p-3 bg-white rounded-xl shadow-lg ring-1 ring-stone-200 w-[26rem] max-w-[calc(100vw-2rem)] max-h-[28rem] overflow-y-auto">
+                                    {% if ai_enabled %}
+                                    <p class="text-xs text-stone-500 mb-2">La IA mira las imágenes cargadas, el texto actual y la voz de marca de {{ workspace.name }}.</p>
+                                    <div class="flex gap-2">
+                                        <input type="text" x-model="instructions" @keydown.enter.prevent="generate()"
+                                               placeholder="Opcional: qué querés destacar, tono, largo…"
+                                               class="form-input flex-1 text-sm">
+                                        <button type="button" class="btn-brand text-xs py-1.5 px-3 whitespace-nowrap" :disabled="loading" @click="generate()"
+                                                x-text="loading ? 'Escribiendo…' : (options.length ? 'Otra vez' : 'Generar')"></button>
+                                    </div>
+                                    <p x-show="error" x-text="error" x-cloak class="text-xs mt-2 px-2 py-1.5 rounded-lg" style="background:#FEE2E2;color:#991B1B"></p>
+                                    <template x-for="(opt, i) in options" :key="i">
+                                        <div class="mt-2 p-2.5 rounded-lg border border-stone-200">
+                                            <p class="text-[11px] font-semibold text-stone-400 mb-1" x-text="opt.angle"></p>
+                                            <p class="text-sm text-stone-700 whitespace-pre-line" x-text="opt.caption"></p>
+                                            <button type="button" class="mt-2 text-xs font-semibold py-1 px-3 rounded-full border border-stone-200 hover:border-stone-300"
+                                                    @click="caption = opt.caption; open = false; $nextTick(() => { if (typeof debouncedPreviewUpdate === 'function') debouncedPreviewUpdate(); })">Usar este</button>
+                                        </div>
+                                    </template>
+                                    {% else %}
+                                    <p class="text-sm text-stone-600">La IA todavía no está activada. Para activarla hay que cargar la clave <code>ANTHROPIC_API_KEY</code> en las variables de Railway.</p>
+                                    {% endif %}
                                 </div>
                             </div>
                             {% endif %}
@@ -2342,6 +2376,32 @@
     </div>
     {% endif %}
 </div>
+<script nonce="{{ request.csp_nonce }}">
+function captionAi() {
+    return {
+        open: false, loading: false, error: '', instructions: '', options: [],
+        async generate() {
+            this.loading = true; this.error = '';
+            const mediaIds = [...new Set([...document.querySelectorAll('#media-list [data-ai-asset]')].map(el => el.dataset.aiAsset))];
+            const platforms = [...new Set((this.selectedAccounts || []).map(id => {
+                const el = document.querySelector('[data-ai-account="' + id + '"]');
+                return el ? el.dataset.aiPlatform : null;
+            }).filter(Boolean))];
+            try {
+                const r = await fetch('{% url "ai_writer:captions" workspace_id=workspace.id %}', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+                    body: JSON.stringify({ draft: this.caption || '', instructions: this.instructions, media_ids: mediaIds, platforms }),
+                });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(data.error || 'No se pudo generar el texto.');
+                this.options = data.options || [];
+            } catch (e) { this.error = e.message; }
+            finally { this.loading = false; }
+        },
+    };
+}
+</script>
 {# Toast host for approval-action feedback (outside htmx-swapped regions) #}
 {% include "approvals/partials/_toasts.html" %}
 {% endblock %}

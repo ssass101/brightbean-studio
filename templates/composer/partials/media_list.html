@@ -4,7 +4,7 @@ Context: media_attachments, post, workspace.
 {% endcomment %}
 
 {% for attachment in media_attachments %}
-<div class="media-thumb" draggable="true" data-attachment-id="{{ attachment.id }}"{% if post %} data-reorder-url="{% url 'composer:reorder_media' workspace_id=workspace.id post_id=post.id %}"{% endif %}>
+<div class="media-thumb" draggable="true" data-attachment-id="{{ attachment.id }}" data-ai-asset="{{ attachment.media_asset.id }}"{% if post %} data-reorder-url="{% url 'composer:reorder_media' workspace_id=workspace.id post_id=post.id %}"{% endif %}>
     {% if attachment.media_asset.is_video %}
     <video src="{{ attachment.media_asset.file.url }}#t=0.5" data-asset-id="{{ attachment.media_asset.id }}" class="w-full h-full object-cover" muted preload="metadata"></video>
     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
