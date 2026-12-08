@@ -74,6 +74,10 @@ class IsOverdueTests(BulkActionBase):
         with patch("django.utils.timezone.now", return_value=FROZEN_NOW):
             self.assertTrue(self._pp("approved", scheduled_at=past).is_overdue)
             self.assertTrue(self._pp("scheduled", scheduled_at=past).is_overdue)
+            # "Publicar ahora" a couple of minutes ago: the publisher's turn, not overdue.
+            self.assertFalse(self._pp("scheduled", scheduled_at=FROZEN_NOW - timedelta(minutes=2)).is_overdue)
+            # An approved one never goes out by itself, so it flags at once.
+            self.assertTrue(self._pp("approved", scheduled_at=FROZEN_NOW - timedelta(minutes=2)).is_overdue)
             self.assertFalse(self._pp("approved", scheduled_at=FROZEN_NOW + timedelta(hours=1)).is_overdue)
             # Drafts, done and failed rows are not flagged.
             self.assertFalse(self._pp("draft", scheduled_at=past).is_overdue)

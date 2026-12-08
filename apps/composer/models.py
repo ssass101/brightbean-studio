@@ -12,6 +12,7 @@ Models:
 """
 
 import uuid
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -568,6 +569,8 @@ class PlatformPost(models.Model):
         Status.ON_HOLD,
     )
 
+    OVERDUE_SCHEDULED_GRACE = timedelta(minutes=10)
+
     @property
     def is_overdue(self):
         """Its time already passed and it has not gone out.
@@ -578,7 +581,15 @@ class PlatformPost(models.Model):
         if self.status not in self.OVERDUE_STATUSES:
             return False
         at = getattr(self, "effective_at", None) or self.scheduled_at or self.post.scheduled_at
-        return at is not None and at <= timezone.now()
+        if at is None:
+            return False
+        # A scheduled row whose time just came is the publisher's to take (it
+        # polls every 15 s): "Publicar ahora" stamps the current instant, so
+        # without this grace it read as "Hora vencida" right away. Past the
+        # grace, it really should have gone out, and the flag is a real alert.
+        # Other statuses never go out on their own, so they flag at once.
+        grace = self.OVERDUE_SCHEDULED_GRACE if self.status == self.Status.SCHEDULED else timedelta(0)
+        return at + grace <= timezone.now()
 
     @property
     def is_bulk_selectable(self):
