@@ -4,9 +4,12 @@
 <div class="max-w-2xl">
     <h2 class="text-xl font-semibold mb-8" style="color: var(--text-primary);">General</h2>
 
-    <!-- Workspace Name section -->
-    <form method="POST" class="mb-10">
+    <!-- One form, one save button: name, logo and brand voice -->
+    <form method="POST" enctype="multipart/form-data" id="settings-form"
+          x-data="brandVoiceAi()" @input="dirty = true" @submit="dirty = false">
         {% csrf_token %}
+    <!-- Workspace Name section -->
+    <div class="mb-10">
         <div class="flex items-end gap-4">
             <div class="flex-1">
                 <label for="name" class="block text-sm font-semibold mb-2" style="color: var(--text-primary);">Nombre del espacio de trabajo</label>
@@ -14,24 +17,15 @@
                        class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
                        style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">
             </div>
-            {% if can_edit_settings %}
-            <button type="submit"
-                    class="btn-neutral px-5 py-2 text-sm font-medium rounded-full cursor-pointer whitespace-nowrap"
-                    style="background: var(--neutral-100); color: var(--text-primary);">
-                Guardar cambios
-            </button>
-            {% endif %}
         </div>
-    </form>
+    </div>
 
     <!-- Logo section -->
-    <form method="POST" enctype="multipart/form-data" x-data="{
+    <div x-data="{
         preview: '{% if workspace.icon %}{{ workspace.icon.url }}{% endif %}',
         hasExisting: {{ workspace.icon|yesno:'true,false' }},
         fileName: ''
     }">
-        {% csrf_token %}
-        <input type="hidden" name="upload_icon" value="1">
         <input type="hidden" name="delete_icon" :value="(!preview && hasExisting) ? '1' : '0'">
 
         <div class="flex items-center justify-between mb-10">
@@ -42,7 +36,7 @@
                         <img :src="preview" alt="Logo del espacio de trabajo" class="w-16 h-16 rounded-lg object-cover border" style="border-color: var(--border);">
                         {% if can_edit_settings %}
                         <button type="button"
-                                @click="preview = ''; $refs.fileInput.value = ''; fileName = ''"
+                                @click="preview = ''; $refs.fileInput.value = ''; fileName = ''; dirty = true"
                                 class="absolute -top-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center cursor-pointer"
                                 style="background: var(--neutral-200); color: var(--text-secondary);"
                                 title="Quitar logo">
@@ -69,18 +63,16 @@
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                 Subir logo
                 <input type="file" name="icon" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" x-ref="fileInput"
-                       @change="if ($el.files[0]) { preview = URL.createObjectURL($el.files[0]); fileName = $el.files[0].name; hasExisting = true; $el.closest('form').requestSubmit(); }">
+                       @change="if ($el.files[0]) { preview = URL.createObjectURL($el.files[0]); fileName = $el.files[0].name; dirty = true; }">
             </label>
             {% endif %}
         </div>
-    </form>
+    </div>
 
     <hr class="my-10" style="border-color: var(--border);">
 
     <!-- Brand voice section -->
-    <form method="POST" id="voz-de-marca" class="mb-10" x-data="brandVoiceAi()" @input="dirty = true" @submit="dirty = false">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="save_brand_voice">
+    <div id="voz-de-marca" class="mb-10">
         <div class="flex items-start justify-between gap-4 mb-1">
             <h3 class="text-base font-semibold" style="color: var(--text-primary);">Voz de marca</h3>
             {% if can_edit_settings %}
@@ -149,14 +141,18 @@
                       class="input-focus w-full px-3 py-2 text-sm rounded-lg outline-none transition-colors"
                           style="border: 1px solid var(--border); color: var(--text-primary); background: var(--surface-0);">{{ workspace.brand_avoid }}</textarea>
         </div>
+    </div>
+
         {% if can_edit_settings %}
-        <div class="flex items-center gap-3">
+        <!-- Single save bar for the whole page, always visible -->
+        <div class="sticky bottom-0 z-10 -mx-4 px-4 py-3 mb-10 flex items-center gap-3"
+             style="background: var(--surface-0, #fff); border-top: 1px solid var(--border);">
             <button type="submit"
-                    class="btn-neutral px-5 py-2 text-sm font-medium rounded-full cursor-pointer whitespace-nowrap"
+                    class="btn-neutral px-5 py-2 text-sm font-semibold rounded-full cursor-pointer whitespace-nowrap"
                     :style="dirty ? 'background: var(--brand-600, #2563eb); color: #fff;' : 'background: var(--neutral-100); color: var(--text-primary);'">
-                Guardar voz de marca
+                Guardar cambios
             </button>
-            <span x-show="dirty" x-cloak class="text-sm" style="color: #92400E;">Tenés cambios sin guardar en la voz de marca.</span>
+            <span x-show="dirty" x-cloak class="text-sm" style="color: #92400E;">Tenés cambios sin guardar.</span>
         </div>
         {% endif %}
     </form>
@@ -344,7 +340,7 @@ function brandVoiceAi() {
             {% endif %}
             this.loading = true; this.message = '';
             try {
-                const tokenInput = document.querySelector('#voz-de-marca [name=csrfmiddlewaretoken]')
+                const tokenInput = document.querySelector('#settings-form [name=csrfmiddlewaretoken]')
                     || document.querySelector('[name=csrfmiddlewaretoken]');
                 const r = await fetch('{% url "ai_writer:brand_voice" workspace_id=workspace.id %}', {
                     method: 'POST',
@@ -361,7 +357,7 @@ function brandVoiceAi() {
                 set('brand_avoid', p.avoid);
                 this.dirty = true;
                 this.isError = false;
-                this.message = 'Propuesta armada a partir de ' + p.sample_count + ' publicaciones. Revisala, corregí lo que quieras y tocá "Guardar voz de marca" (abajo de todo) para que no se pierda.';
+                this.message = 'Propuesta armada a partir de ' + p.sample_count + ' publicaciones. Revisala, corregí lo que quieras y tocá "Guardar cambios".';
             } catch (e) {
                 this.isError = true; this.message = e.message;
             } finally { this.loading = false; }

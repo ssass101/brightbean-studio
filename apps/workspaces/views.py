@@ -67,11 +67,15 @@ def _split_list(raw: str, *, max_items: int = 50) -> list[str]:
 def _save_brand_voice(workspace, data) -> None:
     from django.utils import timezone
 
+    tracked = [*Workspace.BRAND_VOICE_TEXT_FIELDS, "brand_keywords", "default_hashtags"]
+    before = [getattr(workspace, f) for f in tracked]
     for field in Workspace.BRAND_VOICE_TEXT_FIELDS:
         setattr(workspace, field, (data.get(field) or "").strip()[:2000])
     workspace.brand_keywords = _split_list(data.get("brand_keywords", ""))
     hashtags = _split_list((data.get("default_hashtags") or "").replace(" ", ","))
     workspace.default_hashtags = [h if h.startswith("#") else f"#{h}" for h in hashtags]
+    if [getattr(workspace, f) for f in tracked] == before:
+        return
     workspace.brand_voice_updated_at = timezone.now()
     workspace.save(
         update_fields=[
@@ -186,7 +190,11 @@ def workspace_settings(request, workspace_id):
             workspace.icon = icon
 
         workspace.save()
-        messages.success(request, "Workspace settings updated.")
+        # The general settings page saves everything with one button, so the
+        # brand voice fields arrive with the name and logo.
+        if "brand_tone" in request.POST:
+            _save_brand_voice(workspace, request.POST)
+        messages.success(request, "Cambios guardados.")
         return redirect("workspaces:settings", workspace_id=workspace.id)
 
     active_count = Workspace.objects.filter(organization=workspace.organization, is_archived=False).count()
