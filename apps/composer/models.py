@@ -555,6 +555,31 @@ class PlatformPost(models.Model):
         """Whether this chip may be dragged to a new date on the calendar."""
         return self.status in self.RESCHEDULABLE_STATUSES
 
+    # Statuses still waiting to go out: once their time has passed without
+    # publishing, the calendar flags them. Drafts are left out (an old draft's
+    # date is only a placeholder), and so are rows that are done, in flight or
+    # already flagged red as failed.
+    OVERDUE_STATUSES = (
+        Status.APPROVED,
+        Status.SCHEDULED,
+        Status.PENDING_REVIEW,
+        Status.PENDING_CLIENT,
+        Status.CHANGES_REQUESTED,
+        Status.ON_HOLD,
+    )
+
+    @property
+    def is_overdue(self):
+        """Its time already passed and it has not gone out.
+
+        Uses the calendar's ``effective_at`` annotation when present (falls
+        back to the post's time), so it agrees with where the chip is drawn.
+        """
+        if self.status not in self.OVERDUE_STATUSES:
+            return False
+        at = getattr(self, "effective_at", None) or self.scheduled_at or self.post.scheduled_at
+        return at is not None and at <= timezone.now()
+
     @property
     def is_bulk_selectable(self):
         """Whether this row can be the target of a bulk draft/publish/delete.

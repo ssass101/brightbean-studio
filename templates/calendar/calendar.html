@@ -250,6 +250,14 @@
     .cal-card.cs-on_hold            { border-left: 3px solid #7C3AED; }
     .cal-card.cs-failed,
     .cal-card.has-failure           { border-left: 3px solid #EF4444; background: #FEF2F2; }
+    /* Hora vencida: still waiting to go out but its time already passed — an
+       approved card left at 09:00 today at noon looked as "ready" as any
+       other. Orange, apart from the amber of "pending review". Failure wins. */
+    .cal-card.is-overdue            { border-left: 3px solid #EA580C; background: #FFF7ED; }
+    .cal-card.is-overdue .cal-card-time { color: #C2410C; opacity: 1; font-weight: 700; margin-left: 0; }
+    .cal-card-late { width: 10px; height: 10px; margin-left: auto; margin-right: 2px; color: #C2410C; flex-shrink: 0; }
+    .cal-card-alert.is-late { color: #C2410C; }
+    .post-chip.is-overdue { box-shadow: inset 3px 0 0 #EA580C; background: #FFF7ED; color: #9A3412; }
 
     /* Status colors */
     .status-draft      { background: #F5F5F4; color: #57534E; border: 1px solid #E7E5E4; }
@@ -800,10 +808,21 @@ function calendarApp() {
             // Sequential, not parallel: each one writes Post.scheduled_at via
             // sync_post_scheduled_at, and concurrent writes to the same row
             // would race.
+            // If the target time had already passed, the server moves it to the
+            // next free hour and says so in X-Rescheduled-To.
+            let adjustedTo = '';
             ids.reduce(
-                (chain, id) => chain.then((firstBad) => post(id).then((res) => firstBad || (res.ok ? null : res))),
+                (chain, id) => chain.then((firstBad) => post(id).then((res) => {
+                    if (res.ok && !adjustedTo) adjustedTo = res.headers.get('X-Rescheduled-To') || '';
+                    return firstBad || (res.ok ? null : res);
+                })),
                 Promise.resolve(null),
             ).then((failed) => {
+                if (adjustedTo && !failed) {
+                    document.body.dispatchEvent(new CustomEvent('showToast', {
+                        detail: { tone: 'warn', title: 'Esa hora ya había pasado: quedó para las ' + adjustedTo, body: 'Abrila si preferís otro horario.', duration: 6000 },
+                    }));
+                }
                 // Re-render either way. SortableJS drops the card at the cursor's
                 // index, so the target cell is left out of time order and — in
                 // month view, which renders only the first two cards plus a

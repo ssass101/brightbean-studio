@@ -1006,6 +1006,11 @@ class CalendarCard:
         return any(pp.status == "failed" for pp in self.platform_posts)
 
     @property
+    def is_overdue(self):
+        """Any destination whose time passed without going out."""
+        return any(pp.is_overdue for pp in self.platform_posts)
+
+    @property
     def failure_count(self):
         return sum(1 for pp in self.platform_posts if pp.status == "failed")
 
@@ -1518,11 +1523,30 @@ def reschedule_post(request, workspace_id):
     try:
         import zoneinfo
 
+        from django.utils import timezone
+
         ws_tz = workspace.effective_timezone or "UTC"
         tz = zoneinfo.ZoneInfo(ws_tz)
         new_dt = datetime.fromisoformat(new_datetime_str)
         if new_dt.tzinfo is None:
             new_dt = new_dt.replace(tzinfo=tz)
+        # A drop lands on the cell's time (09:00 in month view), which on
+        # today is often already gone: a scheduled row would go out at once
+        # and an approved one would sit there looking fine while it never
+        # publishes. Move it to the next full hour, at least 15 minutes away,
+        # and tell the caller. A day that already ended is refused outright.
+        adjusted_to = ""
+        now_local = timezone.now().astimezone(tz)
+        if new_dt <= now_local:
+            if new_dt.astimezone(tz).date() < now_local.date():
+                return JsonResponse({"error": "Ese día ya pasó: elegí hoy o una fecha futura."}, status=400)
+            soon = now_local + timedelta(minutes=15)
+            new_dt = soon.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+            if soon.minute == 0 and soon.second == 0 and soon.microsecond == 0:
+                new_dt = soon
+            adjusted_to = new_dt.strftime("%H:%M")
+            if new_dt.date() != now_local.date():
+                adjusted_to = new_dt.strftime("%d/%m %H:%M")
         pp.scheduled_at = new_dt
         # Dropping a draft or a failed chip onto the calendar is an implicit
         # (re)schedule / retry: move it into "scheduled" so the publisher picks
@@ -1553,10 +1577,13 @@ def reschedule_post(request, workspace_id):
     except (ValueError, TypeError) as e:
         return JsonResponse({"error": f"Invalid datetime: {e}"}, status=400)
 
-    return HttpResponse(
-        status=204,
-        headers={"HX-Trigger": json.dumps({"postRescheduled": {"platformPostId": str(pp.id), "postId": str(post.id)}})},
-    )
+    payload = {"platformPostId": str(pp.id), "postId": str(post.id)}
+    headers = {}
+    if adjusted_to:
+        payload["adjustedTo"] = adjusted_to
+        headers["X-Rescheduled-To"] = adjusted_to
+    headers["HX-Trigger"] = json.dumps({"postRescheduled": payload})
+    return HttpResponse(status=204, headers=headers)
 
 
 def _promotes_to_scheduled(pp) -> bool:

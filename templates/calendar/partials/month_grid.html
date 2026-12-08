@@ -73,8 +73,8 @@ Enhanced with: holidays, custom events, category colors, recurring badges.
                  {% if card.is_reschedulable %}draggable="true" data-platform-post-ids="{{ card.pp_ids }}"{% endif %}>
                 <a href="{% url 'composer:compose_edit' workspace_id=workspace.id post_id=card.post_id %}{% if card.account_id %}?account={{ card.account_id }}{% endif %}"
                    {% comment %}cs-* rather than status-*: the global .status-<x> rules paint a whole one-line chip's background, which on a card would swamp the thumbnail.{% endcomment %}
-                   class="cal-card cs-{{ card.status }}{% if card.has_failure %} has-failure{% endif %}"
-                   title="{{ card.post.title|default:card.post.caption_snippet }} — {{ card.account_label }}"
+                   class="cal-card cs-{{ card.status }}{% if card.has_failure %} has-failure{% elif card.is_overdue %} is-overdue{% endif %}"
+                   title="{% if card.is_overdue and not card.has_failure %}La hora programada ya pasó y no se publicó: cambiale la hora. — {% endif %}{{ card.post.title|default:card.post.caption_snippet }} — {{ card.account_label }}"
                    draggable="false">
 
                     {% comment %}Thumbnail on the left, everything else beside it: stacking the caption under the image cost two extra rows of height per card and pushed the month off screen.{% endcomment %}
@@ -121,7 +121,7 @@ Enhanced with: holidays, custom events, category colors, recurring badges.
                             </span>
                             {% if card.local_time %}
                             {% comment %}Ya viene formateado desde la vista: |time vuelve a convertir a UTC (expects_localtime) y deshacía la conversión a la zona del cliente.{% endcomment %}
-                            <span class="cal-card-time">{{ card.local_time_display }}</span>
+                            {% if card.is_overdue and not card.has_failure %}<svg class="cal-card-late" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>{% endif %}<span class="cal-card-time">{{ card.local_time_display }}</span>
                             {% endif %}
                         </div>
 
@@ -129,13 +129,16 @@ Enhanced with: holidays, custom events, category colors, recurring badges.
                         <p class="cal-card-text">{{ card.post.title|default:card.post.caption_snippet|default:"(sin texto)" }}</p>
 
                         {# Failure alert / recurring badge #}
-                        {% if card.has_failure or card.post.recurrence_rule %}
+                        {% if card.has_failure or card.is_overdue or card.post.recurrence_rule %}
                         <div class="cal-card-foot">
                             {% if card.has_failure %}
                             <span class="cal-card-alert">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
                                 {% if card.failure_count == 1 %}1 falló{% else %}{{ card.failure_count }} fallaron{% endif %}
                             </span>
+                            {% endif %}
+                            {% if card.is_overdue and not card.has_failure %}
+                            <span class="cal-card-alert is-late">Hora vencida</span>
                             {% endif %}
                             {% if card.post.recurrence_rule %}
                             <svg class="cal-card-repeat" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
