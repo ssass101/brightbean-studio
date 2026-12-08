@@ -1749,7 +1749,7 @@
         <!-- Approval History & Comments — separado del editor, con su propio padding
              lateral porque este bloque queda fuera de .cmp-content (que trae el
              padding del editor). Sin esto los textos tocan el margen. -->
-        <div class="mt-6 pt-6 px-[18px] pb-4 border-t-2 border-stone-100" x-data="{ showDetail: {% if latest_feedback %}true{% else %}false{% endif %} }">
+        <div class="mt-6 pt-6 px-[18px] pb-4 border-t-2 border-stone-100" x-data="{ showDetail: false }">
             <div class="flex items-center gap-2 mb-4">
                 <svg class="w-4 h-4 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 <h3 class="text-[12px] font-bold text-stone-400 uppercase tracking-wider">Revisión y aprobación</h3>
