@@ -333,13 +333,15 @@ function brandVoiceAi() {
             {% endif %}
             this.loading = true; this.message = '';
             try {
+                const tokenInput = document.querySelector('#voz-de-marca [name=csrfmiddlewaretoken]')
+                    || document.querySelector('[name=csrfmiddlewaretoken]');
                 const r = await fetch('{% url "ai_writer:brand_voice" workspace_id=workspace.id %}', {
                     method: 'POST',
-                    headers: { 'X-CSRFToken': this.$el.querySelector('[name=csrfmiddlewaretoken]').value },
+                    headers: { 'X-CSRFToken': tokenInput ? tokenInput.value : '' },
                 });
                 const data = await r.json().catch(() => ({}));
                 if (!r.ok) throw new Error(data.error || 'No se pudo obtener la propuesta.');
-                const p = data.proposal;
+                const p = data.proposal || {};
                 const set = (ref, v) => { if (this.$refs[ref]) this.$refs[ref].value = v || ''; };
                 set('brand_tone', p.tone); set('brand_audience', p.audience);
                 set('brand_caption_style', p.caption_style); set('brand_emoji_usage', p.emoji_usage);
