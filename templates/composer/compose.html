@@ -3482,14 +3482,14 @@ function composerApp() {
                     }
                     document.body.dispatchEvent(new CustomEvent('previewUpdate'));
                 } else {
-                    self._showUploadError(thumb, file);
+                    self._showUploadError(thumb, file, self._uploadErrorMessage(xhr, file));
                 }
                 self._processQueue();
             });
 
             xhr.addEventListener('error', function() {
                 self.isUploading = false;
-                self._showUploadError(thumb, file);
+                self._showUploadError(thumb, file, null);
                 self._processQueue();
             });
 
@@ -3498,22 +3498,61 @@ function composerApp() {
             xhr.send(formData);
         },
 
-        _showUploadError(thumb, file) {
+        // Why the server refused an upload, in words the user can act on.
+        // Returns null when retrying could help (network drop, 5xx), so the
+        // thumb keeps its Retry button; a refusal (4xx) says why instead of
+        // offering a retry that fails the same way every time.
+        _uploadErrorMessage(xhr, file) {
+            if (xhr.status === 0 || xhr.status >= 500) return null;
+            let msg = '';
+            try { msg = (JSON.parse(xhr.responseText) || {}).error || ''; } catch (e) {}
+            const name = '"' + file.name + '"';
+            if (xhr.status === 413 || /quota/i.test(msg)) {
+                return 'No se pudo subir ' + name + ': se llenó el espacio de almacenamiento de la cuenta. Borrá archivos viejos de la biblioteca de medios o pedí más espacio.';
+            }
+            if (/too large/i.test(msg)) {
+                const isVideo = (file.type || '').startsWith('video/');
+                return 'No se pudo subir ' + name + ' (' + (file.size / 1048576).toFixed(1) + ' MB): es demasiado pesado. El máximo es ' + (isVideo ? '1 GB para videos' : '20 MB para imágenes') + '.';
+            }
+            if (/unsupported|unrecognised|only image/i.test(msg)) {
+                return 'No se pudo subir ' + name + ': el formato no es compatible. Usá JPG, PNG, WEBP o GIF para imágenes y MP4 o MOV para videos (las fotos HEIC de iPhone hay que pasarlas a JPG).';
+            }
+            if (/pixel|bomb|exceeds limit/i.test(msg)) {
+                return 'No se pudo subir ' + name + ': la imagen tiene demasiada resolución. Achicala (por ejemplo a 4000 px de ancho) y volvé a subirla.';
+            }
+            if (xhr.status === 403) {
+                return 'No se pudo subir ' + name + ': tu sesión expiró o no tenés permiso para subir archivos en esta cuenta. Recargá la página y probá de nuevo.';
+            }
+            return 'No se pudo subir ' + name + (msg ? ': ' + msg : '.') ;
+        },
+
+        _showUploadError(thumb, file, message) {
             const self = this;
             thumb.classList.add('upload-failed');
             const overlay = thumb.querySelector('.upload-overlay');
             if (overlay) overlay.remove();
-            thumb.insertAdjacentHTML('beforeend', `
+            if (message) {
+                thumb.title = message;
+                thumb.insertAdjacentHTML('beforeend', `
+                <div class="retry-btn" style="cursor:default;">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                    No se subió
+                </div>`);
+                alert(message);
+            } else {
+                thumb.title = 'Se cortó la subida. Tocá para reintentar.';
+                thumb.insertAdjacentHTML('beforeend', `
                 <button type="button" class="retry-btn">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    Retry
+                    Reintentar
                 </button>`);
-            const retryBtn = thumb.querySelector('.retry-btn');
-            retryBtn.addEventListener('click', function(e) {
-                e.stopPropagation();
-                thumb.remove();
-                self.uploadFile(file);
-            });
+                const retryBtn = thumb.querySelector('.retry-btn');
+                retryBtn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    thumb.remove();
+                    self.uploadFile(file);
+                });
+            }
             // Add remove button
             thumb.insertAdjacentHTML('beforeend', `
                 <button type="button" class="remove-btn" style="z-index:4;">
