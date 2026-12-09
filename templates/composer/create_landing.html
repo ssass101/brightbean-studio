@@ -1079,7 +1079,7 @@
                 <template x-if="!viewingTemplate?.tags?.length">
                     <span>
                         <span class="text-stone-300 mx-1">&bull;</span>
-                        <span class="text-xs font-medium text-stone-500" x-text="viewingTemplate?.category ? viewingTemplate.category.charAt(0).toUpperCase() + viewingTemplate.category.slice(1).replace('-', ' ') : ''"></span>
+                        <span class="text-xs font-medium text-stone-500" x-text="viewingTemplate?.category ? (_categoryLabels[viewingTemplate.category] || viewingTemplate.category) : ''"></span>
                     </span>
                 </template>
             </div>
@@ -1174,6 +1174,11 @@ function kanbanBoard() {
         // Column ID-to-label map for the dropdown
         _columnMap: { {% for col in columns %}'{{ col.id }}': '{{ col.label }}'{% if not forloop.last %}, {% endif %}{% endfor %} },
         _defaultGroupId: '{% if columns %}{{ columns.0.id }}{% endif %}',
+
+        // Category slug -> visible label (from builtin_templates.CATEGORIES)
+        _categoryLabels: {
+            {% for cat in template_categories %}"{{ cat.slug }}": "{{ cat.label|escapejs }}"{% if not forloop.last %}, {% endif %}{% endfor %}
+        },
 
         // Template data for detail modal
         _templates: {
