@@ -160,6 +160,78 @@ class BrandVoiceViewTests(RoleAuthorizationBase):
         assert self.client.post(self._url()).status_code == 403
 
 
+IDEAS = {
+    "pillars": [{"name": "Recetas", "description": "Recetas con sus productos"}],
+    "missing_pillars": [{"name": "Detrás de escena", "why": "Nunca muestra el taller"}],
+    "ideas": [
+        {"title": "Reel: pan de masa madre", "description": "Paso a paso.", "pillar": "Recetas", "new_pillar": False},
+        {"title": "Un día en el taller", "description": "Historias.", "pillar": "Detrás de escena", "new_pillar": True},
+    ],
+}
+
+
+@override_settings(ANTHROPIC_API_KEY="sk-ant-test")
+class IdeasViewTests(RoleAuthorizationBase):
+    def _url(self):
+        return reverse("ai_writer:ideas", kwargs={"workspace_id": self.ws.id})
+
+    def _seed_posts(self, n=4):
+        from apps.composer.models import PlatformPost, Post
+
+        for i in range(n):
+            post = Post.objects.create(workspace=self.ws, author=self.author, caption=f"Caption {i}")
+            PlatformPost.objects.create(post=post, social_account=self.account, status="published")
+
+    def test_adds_ideas_to_first_column_with_pillar_tags(self):
+        from apps.composer.models import Idea, IdeaGroup, Tag
+
+        self._seed_posts()
+        first = IdeaGroup.objects.create(workspace=self.ws, name="Sin asignar", position=0)
+        IdeaGroup.objects.create(workspace=self.ws, name="Por hacer", position=1)
+        Idea.objects.create(workspace=self.ws, title="Idea vieja", group=first)
+        self._as("editor")
+        client, create = _fake_client(IDEAS)
+        with mock.patch.object(services, "_client", return_value=client):
+            r = self.client.post(
+                self._url(), data=json.dumps({"instructions": "Navidad"}), content_type="application/json"
+            )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["created"] == 2 and body["group"] == "Sin asignar"
+        assert body["missing_pillars"][0]["name"] == "Detrás de escena"
+        text = create.call_args.kwargs["messages"][0]["content"][0]["text"]
+        assert "Caption 3" in text and "Idea vieja" in text and "Navidad" in text
+        new = list(Idea.objects.filter(group=first).exclude(title="Idea vieja").order_by("position", "-created_at"))
+        assert [i.title for i in new] == ["Reel: pan de masa madre", "Un día en el taller"]
+        assert new[0].tags == ["Recetas"]
+        assert set(Tag.objects.filter(workspace=self.ws).values_list("name", flat=True)) >= {
+            "Recetas",
+            "Detrás de escena",
+        }
+
+    def test_creates_default_columns_if_missing(self):
+        from apps.composer.models import Idea
+
+        self._seed_posts()
+        self._as("owner")
+        client, _ = _fake_client(IDEAS)
+        with mock.patch.object(services, "_client", return_value=client):
+            r = self.client.post(self._url(), data="{}", content_type="application/json")
+        assert r.status_code == 200
+        assert r.json()["group"] == "Sin asignar"
+        assert Idea.objects.filter(workspace=self.ws, group__name="Sin asignar", title="Un día en el taller").exists()
+
+    def test_too_few_posts_and_no_brand(self):
+        self._as("editor")
+        r = self.client.post(self._url(), data="{}", content_type="application/json")
+        assert r.status_code == 502
+        assert "pocas publicaciones" in r.json()["error"]
+
+    def test_client_role_cannot_generate(self):
+        self._as("client")
+        assert self.client.post(self._url(), data="{}", content_type="application/json").status_code == 403
+
+
 class AiButtonsRenderTests(RoleAuthorizationBase):
     def test_settings_shows_history_button(self):
         self._as("owner")
@@ -172,6 +244,12 @@ class AiButtonsRenderTests(RoleAuthorizationBase):
         r = self.client.get(reverse("composer:compose_edit", kwargs={"workspace_id": self.ws.id, "post_id": post.id}))
         assert r.status_code == 200
         assert "Escribir con IA" in r.content.decode()
+
+    def test_ideas_board_shows_ai_button(self):
+        self._as("owner")
+        r = self.client.get(reverse("composer:create_landing", kwargs={"workspace_id": self.ws.id}))
+        assert r.status_code == 200
+        assert "Generar ideas con IA" in r.content.decode()
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")

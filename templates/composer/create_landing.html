@@ -7,6 +7,18 @@
 
 {% block extra_head %}
 <style>
+    /* ── Generar ideas con IA: animación de carga (misma que "Escribir con IA") ── */
+    .ai-sk { background: linear-gradient(90deg, #F1F5F9 0, #E2E8F0 40%, #F1F5F9 80%); background-size: 600px 100%; animation: ai-shimmer 1.4s linear infinite; border-radius: 6px; }
+    .ai-dot { width: 20px; height: 20px; flex: none; box-sizing: border-box; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; }
+    .ai-dot-done { background: #2563EB; }
+    .ai-dot-todo { border: 2px solid #E7E5E4; }
+    .ai-spin { border: 2.5px solid #BFDBFE; border-top-color: #2563EB; animation: ai-rot .8s linear infinite; }
+    .ai-twinkle { animation: ai-twinkle 1.6s ease-in-out infinite; transform-origin: center; }
+    .ai-postline { width: 4px; flex: none; border-radius: 4px; background: #E7E5E4; }
+    @keyframes ai-shimmer { 0% { background-position: -300px 0; } 100% { background-position: 300px 0; } }
+    @keyframes ai-rot { to { transform: rotate(360deg); } }
+    @keyframes ai-twinkle { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.8) rotate(20deg); opacity: .7; } }
+    @media (prefers-reduced-motion: reduce) { .ai-sk, .ai-spin, .ai-twinkle { animation: none; } }
     /* Tab switcher (matches publish-tab pattern) */
     .create-tab {
         padding: 10px 16px; border-radius: 0;
@@ -398,13 +410,102 @@
     <div class="w-full min-h-[60px] inline-flex flex-row justify-between items-center px-6 pt-6 pb-0 mb-6">
         <h1 class="text-2xl font-semibold text-stone-900" style="letter-spacing: -0.01em;">Crear</h1>
 
+        <div class="flex items-center gap-2" x-show="activeTab === 'ideas'" x-cloak>
+        <!-- Generar ideas con IA -->
+        <div class="relative" x-data="ideasAi()" @keydown.escape.window="if (!loading) aiOpen = false">
+            <button type="button" @click="aiOpen = !aiOpen"
+                    class="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold rounded-full border transition-colors cursor-pointer"
+                    style="border-color: var(--brand-500, #2563eb); color: var(--brand-600, #1d4ed8); background: var(--brand-50, #eff6ff);">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>
+                Generar ideas con IA
+            </button>
+            <div x-show="aiOpen" x-cloak x-transition @click.outside="if (!loading) aiOpen = false"
+                 class="absolute z-50 top-full mt-2 right-0 p-4 bg-white rounded-xl shadow-lg ring-1 ring-stone-200 w-[26rem] max-w-[calc(100vw-2rem)]">
+                {% if ai_enabled %}
+                {# Estado inicial #}
+                <div x-show="!loading && !result">
+                    <p class="text-xs text-stone-500 mb-2">La IA lee las publicaciones de {{ workspace.name }}, detecta sus pilares de contenido y propone ideas nuevas, incluidas algunas para pilares que la cuenta no está usando. Se agregan como tarjetas en la primera columna.</p>
+                    <div class="flex gap-2">
+                        <input type="text" x-model="instructions" @keydown.enter.prevent="generate()"
+                               placeholder="Opcional: enfoque (ej.: Navidad, lanzamiento, reels)"
+                               class="form-input flex-1 text-sm">
+                        <button type="button" class="btn-brand text-xs py-1.5 px-3 whitespace-nowrap" @click="generate()">Generar</button>
+                    </div>
+                </div>
+
+                {# Cargando: pasos + esqueleto de tarjetas #}
+                <div x-show="loading" x-cloak>
+                    <div class="flex items-center gap-2 mb-3">
+                        <svg class="ai-twinkle w-[18px] h-[18px]" viewBox="0 0 24 24" fill="#2563EB" aria-hidden="true"><path d="M12 2l1.8 5.4L19 9l-5.2 1.6L12 16l-1.8-5.4L5 9l5.2-1.6z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>
+                        <span class="text-sm font-semibold text-stone-800">Pensando ideas para {{ workspace.name }}</span>
+                        <span class="ml-auto text-xs text-stone-500 tabular-nums" x-text="elapsed + ' s'"></span>
+                    </div>
+                    <div class="flex flex-col gap-3">
+                        <template x-for="(label, i) in stepLabels" :key="i">
+                            <div class="flex items-center gap-2.5">
+                                <span x-show="i < step" class="ai-dot ai-dot-done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+                                <span x-show="i === step" class="ai-dot ai-spin"></span>
+                                <span x-show="i > step" class="ai-dot ai-dot-todo"></span>
+                                <span class="text-[13px]" :class="i === step ? 'font-semibold text-stone-800' : (i < step ? 'text-stone-700' : 'text-stone-400')" x-text="label"></span>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="mt-3.5 pt-3 border-t border-stone-100 grid grid-cols-2 gap-2">
+                        <template x-for="n in 4" :key="n">
+                            <div class="rounded-lg border border-stone-200 p-2.5 flex flex-col gap-1.5">
+                                <div class="ai-sk h-3 w-[85%]"></div><div class="ai-sk h-2.5 w-full"></div><div class="ai-sk h-2.5 w-[60%]"></div>
+                            </div>
+                        </template>
+                    </div>
+                    <p class="text-xs text-stone-500 mt-3">Suele tardar entre 20 y 40 segundos.</p>
+                </div>
+
+                {# Resultado #}
+                <div x-show="!loading && result" x-cloak>
+                    <div class="flex items-center gap-2 mb-3">
+                        <span class="ai-dot ai-dot-done"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+                        <span class="text-sm font-semibold text-stone-800" x-text="result ? ('Se agregaron ' + result.created + (result.created === 1 ? ' idea' : ' ideas') + (result.group ? ' a «' + result.group + '»' : '')) : ''"></span>
+                    </div>
+                    <p class="text-xs text-stone-500 mb-1.5" x-text="result && result.sample_count ? ('Pilares que detectó en ' + result.sample_count + ' publicaciones:') : 'Pilares que propone:'"></p>
+                    <div class="flex flex-wrap gap-1.5 mb-3">
+                        <template x-for="p in (result ? result.pillars : [])" :key="p.name">
+                            <span class="text-xs font-medium text-stone-700 bg-stone-100 rounded-full px-2.5 py-1" :title="p.description" x-text="p.name"></span>
+                        </template>
+                    </div>
+                    <template x-if="result && result.missing_pillars.length">
+                        <div class="mb-3">
+                            <p class="text-xs text-stone-500 mb-1.5">Pilares que no está usando (con ideas incluidas):</p>
+                            <template x-for="p in result.missing_pillars" :key="p.name">
+                                <div class="flex gap-2 mb-1.5">
+                                    <div class="ai-postline" style="background:#93C5FD"></div>
+                                    <p class="text-xs text-stone-700"><span class="font-semibold" x-text="p.name"></span> · <span x-text="p.why"></span></p>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                    <p class="text-xs text-stone-500 mb-3">Cada idea tiene como etiqueta su pilar, así puedes filtrarlas desde «Etiquetas».</p>
+                    <div class="flex gap-2 pt-3 border-t border-stone-100">
+                        <input type="text" x-model="instructions" @keydown.enter.prevent="generate()"
+                               placeholder="Opcional: enfoque para otra tanda"
+                               class="form-input flex-1 text-sm">
+                        <button type="button" class="text-xs font-semibold py-1.5 px-3 rounded-lg border border-stone-200 hover:border-stone-300 text-stone-700 whitespace-nowrap" @click="generate()">Generar más</button>
+                    </div>
+                </div>
+                <p x-show="error && !loading" x-text="error" x-cloak class="text-xs mt-2 px-2 py-1.5 rounded-lg" style="background:#FEE2E2;color:#991B1B"></p>
+                {% else %}
+                <p class="text-sm text-stone-600">La IA todavía no está activada. Para activarla hay que cargar la clave <code>ANTHROPIC_API_KEY</code> en las variables de Railway.</p>
+                {% endif %}
+            </div>
+        </div>
+
         <!-- + New Idea -->
-        <button x-show="activeTab === 'ideas'" x-cloak
+        <button
                 @click="showCreateModal = true; createSelectedGroup = _defaultGroupId"
                 class="inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold text-orange-600 bg-orange-50 border border-orange-200 rounded-full hover:bg-orange-100 hover:border-orange-300 active:bg-orange-100 transition-all duration-150 cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             Nueva idea
-        </button>        
+        </button>
+        </div>
     </div>
 
     <!-- Toolbar -->
@@ -1997,6 +2098,45 @@ function kanbanBoard() {
             this.closeIdeaCreateTagModal();
             if (this.$refs.editIdeaFileInput) this.$refs.editIdeaFileInput.value = '';
         }
+    };
+}
+
+function ideasAi() {
+    return {
+        aiOpen: false, loading: false, error: '', instructions: '', result: null,
+        step: 0, elapsed: 0, _timer: null,
+        stepLabels: ['Leyendo las publicaciones', 'Detectando los pilares de contenido', 'Generando ideas'],
+        // El servidor no informa en qué paso va: los pasos avanzan por tiempo.
+        _startProgress() {
+            this.elapsed = 0; this.step = 0;
+            clearInterval(this._timer);
+            this._timer = setInterval(() => {
+                this.elapsed += 1;
+                this.step = this.elapsed < 5 ? 0 : (this.elapsed < 14 ? 1 : 2);
+            }, 1000);
+        },
+        _stopProgress() { clearInterval(this._timer); this._timer = null; },
+        async generate() {
+            if (this.loading) return;
+            this.loading = true; this.error = '';
+            this._startProgress();
+            try {
+                const tokenInput = document.querySelector('[name=csrfmiddlewaretoken]');
+                const r = await fetch('{% url "ai_writer:ideas" workspace_id=workspace.id %}', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': tokenInput ? tokenInput.value : '' },
+                    body: JSON.stringify({ instructions: this.instructions }),
+                });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(data.error || 'No se pudieron generar las ideas.');
+                this.result = data;
+                this.instructions = '';
+                (data.tags || []).forEach((t) => { if (!this.allTags.includes(t)) this.allTags.push(t); });
+                this.allTags.sort();
+                await this.refreshBoardHard().catch(() => {});
+            } catch (e) { this.error = e.message; }
+            finally { this._stopProgress(); this.loading = false; }
+        },
     };
 }
 </script>

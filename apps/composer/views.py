@@ -3350,6 +3350,7 @@ def create_landing(request, workspace_id):
         "template_categories": CATEGORIES,
         "feeds": feeds,
         "media_input_accept": get_accepted_file_types("image", "video"),
+        "ai_enabled": ai_is_configured(),
     }
     return render(request, "composer/create_landing.html", context)
 

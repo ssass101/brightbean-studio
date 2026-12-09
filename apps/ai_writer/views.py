@@ -89,3 +89,61 @@ def brand_voice(request, workspace_id):
     except services.AiUnavailableError as exc:
         return _error(str(exc), 502)
     return JsonResponse({"proposal": proposal})
+
+
+@login_required
+@require_POST
+@require_permission("create_posts")
+def ideas(request, workspace_id):
+    """Propose post ideas from past captions and add them to the first board column."""
+    from django.db import transaction
+
+    from apps.common.validators import parse_and_truncate_tag_string
+    from apps.composer.models import Idea, IdeaGroup
+    from apps.composer.views import _idea_columns, _sync_tags_to_model
+
+    workspace = request.workspace_membership.workspace
+    data = _body(request)
+    existing = list(
+        Idea.objects.for_workspace(workspace.id).order_by("-created_at").values_list("title", flat=True)[:60]
+    )
+    try:
+        result = services.propose_ideas(
+            workspace, instructions=str(data.get("instructions") or "")[:1000], existing_titles=existing
+        )
+    except services.AiNotConfiguredError as exc:
+        return _error(str(exc), 503)
+    except services.AiUnavailableError as exc:
+        return _error(str(exc), 502)
+
+    group = IdeaGroup.objects.for_workspace(workspace.id).order_by("position", "created_at").first()
+    if group is None:
+        _idea_columns(workspace)  # creates the default columns
+        group = IdeaGroup.objects.for_workspace(workspace.id).order_by("position", "created_at").first()
+    all_tags = set()
+    with transaction.atomic():
+        # Reverse so the first idea ends up on top (same position, newest first).
+        for item in reversed(result.ideas):
+            tags = parse_and_truncate_tag_string(item["pillar"].replace(",", " "))
+            all_tags.update(tags)
+            Idea.objects.create(
+                workspace=workspace,
+                author=request.user,
+                title=item["title"],
+                description=item["description"],
+                tags=tags,
+                group=group,
+                status=Idea.Status.UNASSIGNED,
+                position=0,
+            )
+    _sync_tags_to_model(workspace, sorted(all_tags))
+    return JsonResponse(
+        {
+            "created": len(result.ideas),
+            "group": group.name if group else "",
+            "pillars": result.pillars,
+            "missing_pillars": result.missing_pillars,
+            "sample_count": result.sample_count,
+            "tags": sorted(all_tags),
+        }
+    )

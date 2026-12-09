@@ -336,3 +336,121 @@ def propose_brand_voice(workspace) -> dict:
     data["hashtags"] = [h if h.startswith("#") else f"#{h}" for h in data.get("hashtags", []) if h.strip()]
     data["sample_count"] = len(captions)
     return data
+
+
+# ---------------------------------------------------------------------------
+# Content ideas from past posts
+# ---------------------------------------------------------------------------
+
+IDEAS_COUNT = 8
+IDEAS_FROM_NEW_PILLARS = 2
+
+_IDEAS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "pillars": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}, "description": {"type": "string"}},
+                "required": ["name", "description"],
+                "additionalProperties": False,
+            },
+        },
+        "missing_pillars": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}, "why": {"type": "string"}},
+                "required": ["name", "why"],
+                "additionalProperties": False,
+            },
+        },
+        "ideas": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "description": {"type": "string"},
+                    "pillar": {"type": "string"},
+                    "new_pillar": {"type": "boolean"},
+                },
+                "required": ["title", "description", "pillar", "new_pillar"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["pillars", "missing_pillars", "ideas"],
+    "additionalProperties": False,
+}
+
+_IDEAS_SYSTEM = f"""Sos el estratega de contenido de una agencia argentina de redes sociales. Leés las publicaciones pasadas de una marca cliente y proponés ideas para sus próximos posts.
+
+Cómo trabajás:
+1. Detectá los pilares de contenido que la marca ya usa (entre 3 y 6): los temas o tipos de post que se repiten. Cada pilar con un nombre corto (1 a 3 palabras, sirve como etiqueta) y una descripción de una oración.
+2. Detectá 1 o 2 pilares que la marca está omitiendo y le convendrían según su rubro y su público (por ejemplo: detrás de escena, testimonios, educativo, comunidad), con una oración de por qué.
+3. Proponé {IDEAS_COUNT} ideas de publicaciones: unas {IDEAS_COUNT - IDEAS_FROM_NEW_PILLARS} repartidas entre los pilares que ya usa y {IDEAS_FROM_NEW_PILLARS} para los pilares omitidos (con "new_pillar" en true). En "pillar" poné el nombre exacto del pilar.
+
+Reglas para cada idea:
+- "title": qué se publica, concreto y en menos de 80 caracteres (ej.: "Reel: cómo se arma una caja de regalo paso a paso"). Indicá el formato si suma (reel, carrusel, historia, foto).
+- "description": 2 o 3 oraciones con el enfoque, qué mostrar y un posible gancho o llamado a la acción. No escribas el caption completo.
+- Que sean específicas de esta marca y sus productos, no consejos genéricos que servirían para cualquiera.
+- No repitas publicaciones que ya hizo ni ideas que ya están en el tablero.
+- No inventes precios, promociones, fechas ni datos que no aparezcan en el material.
+- Español rioplatense, salvo que la marca escriba distinto."""
+
+
+@dataclass
+class IdeasResult:
+    ideas: list
+    pillars: list
+    missing_pillars: list
+    sample_count: int
+
+
+def propose_ideas(workspace, *, instructions: str = "", existing_titles=()) -> IdeasResult:
+    """Read past captions, detect content pillars and propose post ideas (not saved)."""
+    captions = recent_captions(workspace)
+    has_brand = bool(workspace.description or any(workspace.brand_voice.values()))
+    if len(captions) < 3 and not has_brand:
+        raise AiUnavailableError(
+            "Este cliente tiene muy pocas publicaciones para detectar sus pilares. "
+            "Completa la voz de marca en la configuración y vuelve a intentarlo."
+        )
+    parts = [_brand_context(workspace)]
+    if captions:
+        parts.append(
+            f"Publicaciones anteriores ({len(captions)}, las más recientes primero):\n\n"
+            + "\n\n---\n\n".join(c[:1500] for c in captions)
+        )
+    titles = [t for t in existing_titles if t][:60]
+    if titles:
+        parts.append("Ideas que ya están en el tablero (no las repitas):\n- " + "\n- ".join(titles))
+    if instructions.strip():
+        parts.append("Pedido del usuario para esta tanda de ideas: " + instructions.strip())
+    data = _call_json(
+        system=_IDEAS_SYSTEM,
+        content=[{"type": "text", "text": "\n\n".join(parts)}],
+        schema=_IDEAS_SCHEMA,
+        effort="medium",
+        max_tokens=8000,
+    )
+    ideas = [
+        {
+            "title": i["title"].strip()[:255],
+            "description": (i.get("description") or "").strip(),
+            "pillar": (i.get("pillar") or "").strip(),
+            "new_pillar": bool(i.get("new_pillar")),
+        }
+        for i in data.get("ideas", [])
+        if (i.get("title") or "").strip()
+    ][: IDEAS_COUNT + 2]
+    if not ideas:
+        raise AiUnavailableError("La IA no devolvió ideas. Probá de nuevo.")
+    return IdeasResult(
+        ideas=ideas,
+        pillars=[p for p in data.get("pillars", []) if (p.get("name") or "").strip()],
+        missing_pillars=[p for p in data.get("missing_pillars", []) if (p.get("name") or "").strip()],
+        sample_count=len(captions),
+    )
