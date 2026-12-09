@@ -2,7 +2,7 @@
 {% load static %}
 {% load common_extras %}
 
-{% block title %}{% if is_edit %}Edit Post{% else %}New Post{% endif %} - {{ workspace.name }} - Canvas Social Manager{% endblock %}
+{% block title %}{% if is_edit %}Editar publicación{% else %}Nueva publicación{% endif %} - {{ workspace.name }} - Canvas Social Manager{% endblock %}
 
 {% comment %}Header is rendered inside the content block to avoid overlap with the -m-6 layout{% endcomment %}
 
@@ -1245,15 +1245,15 @@
                              },
                              ttLabel(level) {
                                  return ({
-                                     PUBLIC_TO_EVERYONE: 'Everyone',
-                                     MUTUAL_FOLLOW_FRIENDS: 'Friends',
-                                     FOLLOWER_OF_CREATOR: 'Followers',
-                                     SELF_ONLY: 'Only you',
+                                     PUBLIC_TO_EVERYONE: 'Todos',
+                                     MUTUAL_FOLLOW_FRIENDS: 'Amigos',
+                                     FOLLOWER_OF_CREATOR: 'Seguidores',
+                                     SELF_ONLY: 'Solo tú',
                                  })[level] || level;
                              },
                              get ttLabelPrompt() {
-                                 if (this.ttBrandContent) return `Your photo/video will be labeled as 'Paid partnership'`;
-                                 if (this.ttBrandOrganic) return `Your photo/video will be labeled as 'Promotional content'`;
+                                 if (this.ttBrandContent) return `Tu foto/video se etiquetará como 'Colaboración pagada'`;
+                                 if (this.ttBrandOrganic) return `Tu foto/video se etiquetará como 'Contenido promocional'`;
                                  return '';
                              },
                              get ttBrandingBlocked() {
@@ -2916,7 +2916,7 @@ function composerApp() {
                     return data;
                 })
                 .catch(err => {
-                    this.formError = (err && err.error) || 'Thumbnail upload failed.';
+                    this.formError = (err && err.error) || 'No se pudo subir la miniatura.';
                     setTimeout(() => { this.formError = ''; }, 4000);
                     return Promise.reject(err);
                 })
@@ -2970,14 +2970,14 @@ function composerApp() {
                 .then(({ ok, data }) => {
                     if (!ok) {
                         this.unsplashResults = [];
-                        this.unsplashError = data.error || 'Unsplash search failed.';
+                        this.unsplashError = data.error || 'Falló la búsqueda en Unsplash.';
                         return;
                     }
                     this.unsplashResults = data.results || [];
                 })
                 .catch(() => {
                     this.unsplashResults = [];
-                    this.unsplashError = 'Unsplash search failed. Try again.';
+                    this.unsplashError = 'Falló la búsqueda en Unsplash. Inténtalo de nuevo.';
                 })
                 .finally(() => { this.unsplashLoading = false; });
         },
@@ -2994,7 +2994,7 @@ function composerApp() {
             if (!this.unsplashSelectedCount || this.unsplashImporting) return;
             // Same rule as file uploads: a post holds one video OR images.
             if (document.querySelector('#media-list video')) {
-                this.unsplashError = 'You cannot mix images and video in one post.';
+                this.unsplashError = 'No puedes mezclar imágenes y video en una misma publicación.';
                 return;
             }
             this.unsplashImporting = true;
@@ -3011,7 +3011,7 @@ function composerApp() {
                 .then(r => r.json().then(data => ({ ok: r.ok, data })))
                 .then(({ ok, data }) => {
                     if (!ok) {
-                        this.unsplashError = data.error || 'Import failed. Try again.';
+                        this.unsplashError = data.error || 'No se pudo importar. Inténtalo de nuevo.';
                         return;
                     }
                     const list = document.getElementById('media-list');
@@ -3025,7 +3025,7 @@ function composerApp() {
                     this.triggerPreviewUpdate();
                     this.closeUnsplashModal();
                 })
-                .catch(() => { this.unsplashError = 'Import failed. Try again.'; })
+                .catch(() => { this.unsplashError = 'No se pudo importar. Inténtalo de nuevo.'; })
                 .finally(() => { this.unsplashImporting = false; });
         },
 
@@ -3191,7 +3191,7 @@ function composerApp() {
 
                     const frames = results.filter(Boolean);
                     if (!frames.length) {
-                        this.filmstripError = 'Frame previews unavailable for this video — use the scrubber instead.';
+                        this.filmstripError = 'No hay vista previa de fotogramas para este video; usa la barra de desplazamiento.';
                     } else {
                         this.filmstrip = frames;
                     }
@@ -3200,7 +3200,7 @@ function composerApp() {
                 .catch(() => {
                     if (cancelled()) return;
                     this.filmstripLoading = false;
-                    this.filmstripError = 'Could not load video frames.';
+                    this.filmstripError = 'No se pudieron cargar los fotogramas del video.';
                 });
         },
 
@@ -3244,7 +3244,7 @@ function composerApp() {
                 canvas.toBlob((blob) => {
                     if (!blob) {
                         this.frameCapturing = false;
-                        this.frameError = 'Could not capture this frame.';
+                        this.frameError = 'No se pudo capturar este fotograma.';
                         return;
                     }
                     const name = 'video-frame-' + this.formatTimecode(v.currentTime).replaceAll(':', '-') + '.jpg';
@@ -3348,7 +3348,7 @@ function composerApp() {
                         setTimeout(() => { this.formError = ''; }, 5000);
                     }
                 } catch (e) {
-                    this.formError = 'Something went wrong. Please try again.';
+                    this.formError = 'Algo salió mal. Inténtalo de nuevo.';
                     setTimeout(() => { this.formError = ''; }, 5000);
                 }
             }

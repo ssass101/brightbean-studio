@@ -32,7 +32,7 @@
     <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-ghost); margin-bottom: 6px;">Texto de la publicación</div>
     <p style="font-size: 0.9375rem; color: var(--text-primary); line-height: 1.65; margin-bottom: 14px; white-space: pre-wrap;">{{ caption|default:"(no caption)" }}</p>
     <div class="a-mono" style="display: flex; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--text-tertiary); padding-bottom: 18px; border-bottom: 1px solid var(--neutral-100);">
-        Published {{ date }}{% if days_ago is not None %} · {{ days_ago }}d ago{% endif %}
+        Publicado el {{ date }}{% if days_ago is not None %} · hace {{ days_ago }} d{% endif %}
     </div>
 
     <div style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-ghost); margin: 18px 0 10px;">Rendimiento</div>
@@ -50,5 +50,5 @@
 </div>
 
 <div style="padding: 14px 20px; border-top: 1px solid var(--neutral-100); display: flex; gap: 10px; flex-shrink: 0;">
-    <a href="{% if account.platform == 'youtube' %}https://www.youtube.com/watch?v={{ post.platform_post_id|urlencode }}{% else %}#{% endif %}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="padding: 9px 16px; width: auto;">View on {{ account.get_platform_display }}</a>
+    <a href="{% if account.platform == 'youtube' %}https://www.youtube.com/watch?v={{ post.platform_post_id|urlencode }}{% else %}#{% endif %}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="padding: 9px 16px; width: auto;">Ver en {{ account.get_platform_display }}</a>
 </div>

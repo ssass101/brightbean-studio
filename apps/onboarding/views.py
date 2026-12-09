@@ -136,7 +136,7 @@ def create_link(request, workspace_id):
             {"link": link, "link_url": link_url},
         )
 
-    messages.success(request, "Connection link created.")
+    messages.success(request, "Enlace de conexión creado.")
     return redirect("social_accounts:list", workspace_id=workspace_id)
 
 
@@ -152,7 +152,7 @@ def revoke_link(request, workspace_id, link_id):
     if request.headers.get("HX-Request"):
         return HttpResponse(status=200)
 
-    messages.success(request, "Connection link revoked.")
+    messages.success(request, "Enlace de conexión revocado.")
     return redirect("social_accounts:list", workspace_id=workspace_id)
 
 
@@ -166,11 +166,11 @@ def send_link_email(request, workspace_id, link_id):
     email = request.POST.get("email", "").strip()
 
     if not email:
-        messages.error(request, "Email address is required.")
+        messages.error(request, "El correo electrónico es obligatorio.")
         return redirect("social_accounts:list", workspace_id=workspace_id)
 
     if not link.is_active:
-        messages.error(request, "This connection link is no longer active.")
+        messages.error(request, "Este enlace de conexión ya no está activo.")
         return redirect("social_accounts:list", workspace_id=workspace_id)
 
     link_url = request.build_absolute_uri(reverse("onboarding:connection_page", kwargs={"token": link.token}))
@@ -201,11 +201,11 @@ def send_link_email(request, workspace_id, link_id):
     if not msg.send(fail_silently=False):
         messages.error(
             request,
-            "We could not send that link right now. Please try again shortly.",
+            "No pudimos enviar el enlace en este momento. Inténtalo de nuevo en un rato.",
         )
         return redirect("social_accounts:list", workspace_id=workspace_id)
 
-    messages.success(request, f"Connection link sent to {email}.")
+    messages.success(request, f"Enlace de conexión enviado a {email}.")
     return redirect("social_accounts:list", workspace_id=workspace_id)
 
 
@@ -374,7 +374,7 @@ def connection_oauth_callback(request, platform):
         return render(
             request,
             "onboarding/connection_expired.html",
-            {"error": "Missing authorization code or state parameter."},
+            {"error": "Falta el código de autorización. Inténtalo de nuevo."},
         )
 
     # Validate state
@@ -384,7 +384,7 @@ def connection_oauth_callback(request, platform):
         return render(
             request,
             "onboarding/connection_expired.html",
-            {"error": "Invalid or expired OAuth state. Please try again."},
+            {"error": "La sesión de conexión no es válida o venció. Inténtalo de nuevo."},
         )
 
     # Verify this is a connection link flow
@@ -392,7 +392,7 @@ def connection_oauth_callback(request, platform):
         return render(
             request,
             "onboarding/connection_expired.html",
-            {"error": "Invalid OAuth flow."},
+            {"error": "El flujo de conexión no es válido."},
         )
 
     # Validate nonce from session
@@ -401,7 +401,7 @@ def connection_oauth_callback(request, platform):
         return render(
             request,
             "onboarding/connection_expired.html",
-            {"error": "OAuth session mismatch. Please try again."},
+            {"error": "La sesión de conexión no coincide. Inténtalo de nuevo."},
         )
 
     # Validate platform matches
@@ -409,7 +409,7 @@ def connection_oauth_callback(request, platform):
         return render(
             request,
             "onboarding/connection_expired.html",
-            {"error": "Platform mismatch in OAuth callback."},
+            {"error": "La plataforma no coincide. Inténtalo de nuevo."},
         )
 
     # Look up connection link
@@ -546,7 +546,7 @@ def connection_oauth_callback(request, platform):
     except Exception:
         logger.exception("Connection link OAuth callback failed for %s", platform)
         # Store error in session to display on connection page
-        request.session["connection_link_error"] = "Failed to connect account. Please try again."
+        request.session["connection_link_error"] = "No se pudo conectar la cuenta. Inténtalo de nuevo."
 
     return redirect("onboarding:connection_page", token=token)
 
@@ -610,7 +610,7 @@ def connection_bluesky_connect(request, token):
     app_password = request.POST.get("app_password", "").strip()
 
     if not handle or not app_password:
-        request.session["connection_link_error"] = "Handle and app password are required."
+        request.session["connection_link_error"] = "El usuario y la contraseña de aplicación son obligatorios."
         return redirect("onboarding:connection_page", token=token)
 
     org = link.workspace.organization
@@ -637,7 +637,7 @@ def connection_bluesky_connect(request, token):
     except Exception:
         logger.exception("Connection link Bluesky connection failed")
         request.session["connection_link_error"] = (
-            "Failed to connect Bluesky account. Check your handle and app password."
+            "No se pudo conectar la cuenta de Bluesky. Revisa tu usuario y la contraseña de aplicación."
         )
 
     return redirect("onboarding:connection_page", token=token)
@@ -653,7 +653,7 @@ def connection_mastodon_start(request, token):
 
     instance_url = _normalize_mastodon_instance_url(request.POST.get("instance_url", ""))
     if not instance_url:
-        request.session["connection_link_error"] = "Instance URL is required."
+        request.session["connection_link_error"] = "La URL de la instancia es obligatoria."
         return redirect("onboarding:connection_page", token=token)
 
     org = link.workspace.organization
@@ -683,7 +683,7 @@ def connection_mastodon_start(request, token):
             client_secret = app_data["client_secret"]
         except Exception:
             logger.exception("Mastodon app registration failed for %s", instance_url)
-            request.session["connection_link_error"] = f"Failed to register with {instance_url}. Check the URL."
+            request.session["connection_link_error"] = f"No se pudo registrar en {instance_url}. Revisa la URL."
             return redirect("onboarding:connection_page", token=token)
 
     # Initiate OAuth

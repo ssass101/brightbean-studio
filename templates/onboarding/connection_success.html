@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Accounts Connected - {{ org.name }}{% endblock %}
+{% block title %}Cuentas conectadas - {{ org.name }}{% endblock %}
 
 {% block auth_content %}
 <div style="width: 100%; max-width: 440px; padding: 0 16px; text-align: center;">
@@ -35,9 +35,9 @@
         margin-bottom: 8px;
     ">
         {% if connected_count %}
-            {{ connected_count }} account{{ connected_count|pluralize }} connected to <strong style="color: var(--text-primary);">{{ workspace.name }}</strong>.
+            {{ connected_count }} cuenta{{ connected_count|pluralize }} conectada{{ connected_count|pluralize }} a <strong style="color: var(--text-primary);">{{ workspace.name }}</strong>.
         {% else %}
-            Your accounts have been connected to <strong style="color: var(--text-primary);">{{ workspace.name }}</strong>.
+            Tus cuentas se conectaron a <strong style="color: var(--text-primary);">{{ workspace.name }}</strong>.
         {% endif %}
     </p>
 

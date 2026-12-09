@@ -1,5 +1,5 @@
 {% extends "layouts/workspace_settings.html" %}
-{% block title %}Settings - {{ workspace.name }} - Canvas Social Manager{% endblock %}
+{% block title %}Configuración - {{ workspace.name }} - Canvas Social Manager{% endblock %}
 {% block content %}
 <div class="max-w-2xl">
     <h2 class="text-xl font-semibold mb-8" style="color: var(--text-primary);">General</h2>
@@ -165,15 +165,15 @@
         <div class="flex items-start justify-between gap-4 mb-10">
             <div>
                 <h3 class="text-base font-semibold mb-1" style="color: var(--text-primary);">
-                    {% if workspace.is_archived %}Restore this workspace{% else %}Archive this workspace{% endif %}
+                    {% if workspace.is_archived %}Restaurar este espacio de trabajo{% else %}Archivar este espacio de trabajo{% endif %}
                 </h3>
                 <p class="text-sm" style="color: var(--text-secondary); max-width: 480px;">
                     {% if workspace.is_archived %}
-                    This workspace is currently archived. Restoring it will make it visible in the sidebar and accessible to all members again.
+                    Este espacio de trabajo está archivado. Al restaurarlo vuelve a aparecer en la barra lateral y todos los miembros podrán acceder otra vez.
                     {% elif can_archive %}
-                    Archiving hides this workspace from the sidebar and prevents new posts. All existing data is preserved and the workspace can be restored at any time.
+                    Al archivarlo, este espacio de trabajo se oculta de la barra lateral y no se pueden crear publicaciones nuevas. Todos los datos se conservan y puedes restaurarlo cuando quieras.
                     {% else %}
-                    You cannot archive the last active workspace in the organization. Create another workspace first.
+                    No puedes archivar el último espacio de trabajo activo de la organización. Crea otro espacio de trabajo primero.
                     {% endif %}
                 </p>
             </div>

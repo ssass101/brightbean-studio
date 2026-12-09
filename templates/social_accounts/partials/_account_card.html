@@ -30,7 +30,7 @@ Usage: {% include "social_accounts/partials/_account_card.html" with account=acc
             <div class="flex items-center gap-3 mt-2">
                 {% include "social_accounts/partials/_status_badge.html" with status=account.connection_status error=account.last_error %}
                 {% if account.follower_count %}
-                <span class="text-xs text-stone-400">{{ account.follower_count|format_number }} {% if account.platform == "youtube" %}subscribers{% else %}followers{% endif %}</span>
+                <span class="text-xs text-stone-400">{{ account.follower_count|format_number }} {% if account.platform == "youtube" %}suscriptores{% else %}seguidores{% endif %}</span>
                 {% endif %}
             </div>
         </div>
@@ -65,20 +65,20 @@ Usage: {% include "social_accounts/partials/_account_card.html" with account=acc
                 {% endcomment %}
                 <p class="text-xs text-stone-500 mb-2">
                     {% if account.revokes_platform_grant_on_disconnect %}
-                    This revokes Canvas Social Manager's access to the account.
+                    Esto revoca el acceso de Canvas Social Manager a la cuenta.
                     {% elif account.keeps_platform_grant_on_disconnect %}
-                    This removes the account from Canvas Social Manager only. To revoke our access entirely,
-                    remove Canvas Social Manager in Facebook &rsaquo; Settings &rsaquo; Apps and Websites.
+                    Esto solo quita la cuenta de Canvas Social Manager. Para revocar nuestro acceso por completo,
+                    elimina Canvas Social Manager en Facebook &rsaquo; Configuración &rsaquo; Apps y sitios web.
                     {% else %}
-                    This removes the account from Canvas Social Manager only. To revoke our access entirely,
-                    remove Canvas Social Manager in your {{ account.get_platform_display }} settings.
+                    Esto solo quita la cuenta de Canvas Social Manager. Para revocar nuestro acceso por completo,
+                    elimina Canvas Social Manager desde la configuración de {{ account.get_platform_display }}.
                     {% endif %}
                 </p>
                 <p class="text-xs text-stone-500 mb-3">
                     {% if account.platform == "youtube" %}
-                    YouTube data, analytics and copied comments are deleted immediately, including notification copies. Your original uploads and posts shared with other channels stay.
+                    Los datos de YouTube, las estadísticas y los comentarios copiados se eliminan de inmediato, incluidas las copias en notificaciones. Tus videos originales y las publicaciones compartidas con otros canales se conservan.
                     {% else %}
-                    Its analytics, inbox messages and posts made only for it are deleted from Canvas Social Manager. Posts shared with other channels stay.
+                    Sus estadísticas, mensajes de la bandeja y publicaciones hechas solo para esta cuenta se eliminan de Canvas Social Manager. Las publicaciones compartidas con otros canales se conservan.
                     {% endif %}
                 </p>
                 <div class="flex gap-2 justify-end">
@@ -113,8 +113,8 @@ Usage: {% include "social_accounts/partials/_account_card.html" with account=acc
     <div class="mt-3 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
         <p class="text-xs text-amber-800">
             <span class="font-semibold">Algunas funciones no están disponibles.</span>
-            This account was connected without {{ account.connection_missing_scopes|join:", " }}.
-            Anything relying on them will fail until the permission is granted — reconnect to try again.
+            Esta cuenta se conectó sin {{ account.connection_missing_scopes|join:", " }}.
+            Todo lo que dependa de esos permisos fallará hasta que se otorguen; reconecta la cuenta para intentarlo de nuevo.
         </p>
     </div>
     {% endif %}
@@ -150,8 +150,8 @@ Usage: {% include "social_accounts/partials/_account_card.html" with account=acc
         <div class="flex items-start justify-between gap-3">
             <p class="text-xs text-amber-800">
                 <span class="font-semibold">Algunas actualizaciones en tiempo real de la bandeja no están disponibles.</span>
-                {{ webhook_warning.message|default:"We couldn't set up real-time updates for this account." }}
-                Activity with the required permissions can still arrive through polling.
+                {{ webhook_warning.message|default:"No pudimos activar las actualizaciones en tiempo real para esta cuenta." }}
+                La actividad con los permisos necesarios puede seguir llegando mediante consultas periódicas.
             </p>
             {% if webhook_warning.needs_reconnect %}
             <form method="post" action="{% url 'social_accounts:reconnect' workspace_id=workspace_id account_id=account.id %}">

@@ -48,7 +48,7 @@
                             </div>
                             <span style="flex: 1; min-width: 0;">
                                 <span style="display: block; font-size: 0.8125rem; font-weight: 600; color: var(--neutral-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ acc.account_name }}{% if acc.platform == "youtube" %} <small>YouTube</small>{% endif %}</span>
-                                <span style="display: block; font-size: 0.6875rem; color: var(--text-tertiary);">{{ acc.follower_count|intcomma }} {% if acc.platform == "youtube" %}subscribers{% else %}followers{% endif %}</span>
+                                <span style="display: block; font-size: 0.6875rem; color: var(--text-tertiary);">{{ acc.follower_count|intcomma }} {% if acc.platform == "youtube" %}suscriptores{% else %}seguidores{% endif %}</span>
                             </span>
                             {% if acc.analytics_unavailable_reason %}
                                 {% comment %}
@@ -79,7 +79,7 @@
                 {% if active_account.platform != "youtube" %}<div style="width: 1px; height: 28px; background: var(--neutral-200);"></div>{% endif %}
                 <div>
                     <div style="font-size: 0.6875rem; color: var(--text-ghost); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">
-                        {% if active_account.platform == "youtube" %}New subscribers{% else %}New followers{% endif %}
+                        {% if active_account.platform == "youtube" %}Nuevos suscriptores{% else %}Nuevos seguidores{% endif %}
                     </div>
                     <div style="display: flex; align-items: center; gap: 7px;">
                         <span class="a-mono" style="font-size: 0.9375rem; font-weight: 700; color: var(--text-primary);"{% if follower_growth.estimated %} title="Calculado por Canvas Social Manager a partir de la variación del total de seguidores"{% endif %}>+{{ follower_growth.value|floatformat:0 }}</span>

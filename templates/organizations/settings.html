@@ -1,5 +1,5 @@
 {% extends "layouts/settings.html" %}
-{% block title %}General - Settings - Canvas Social Manager{% endblock %}
+{% block title %}General - Configuración - Canvas Social Manager{% endblock %}
 {% block content %}
 <div class="max-w-2xl">
     <h2 class="text-xl font-semibold mb-8" style="color: var(--text-primary);">General</h2>
@@ -39,7 +39,7 @@
                         <option value="{{ tz }}" {% if tz == organization.default_timezone %}selected{% endif %}>{{ tz }}</option>
                         {% endfor %}
                     </optgroup>
-                    <optgroup label="All Timezones">
+                    <optgroup label="Todas las zonas horarias">
                         {% for tz in all_timezones %}
                         <option value="{{ tz }}" {% if tz == organization.default_timezone %}selected{% endif %}>{{ tz }}</option>
                         {% endfor %}

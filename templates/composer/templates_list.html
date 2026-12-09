@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Post Templates - {{ workspace.name }} - Canvas Social Manager{% endblock %}
+{% block title %}Plantillas - {{ workspace.name }} - Canvas Social Manager{% endblock %}
 
 {% block page_header %}
 <div class="flex items-center justify-between mb-6">
@@ -49,7 +49,7 @@
             {% endif %}
             <div class="flex items-center justify-between">
                 <span class="text-[11px] text-stone-400">
-                    {% if tpl.created_by %}by {{ tpl.created_by.name|default:tpl.created_by.email }}{% endif %}
+                    {% if tpl.created_by %}por {{ tpl.created_by.name|default:tpl.created_by.email }}{% endif %}
                 </span>
                 <a href="{% url 'composer:use_template' workspace_id=workspace.id template_id=tpl.id %}"
                    class="text-xs font-semibold py-1.5 px-3 rounded-full border border-stone-200 hover:border-stone-300 text-stone-700 hover:text-stone-900 transition-colors">

@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% load tz %}
 
-{% block title %}Drafts - {{ workspace.name }} - Canvas Social Manager{% endblock %}
-{% block page_title %}Drafts{% endblock %}
+{% block title %}Borradores - {{ workspace.name }} - Canvas Social Manager{% endblock %}
+{% block page_title %}Borradores{% endblock %}
 
 {% block content %}
 <div class="max-w-4xl">
     <div class="flex items-center justify-between mb-6">
         <div>
             <h2 class="text-lg font-semibold text-stone-900">Borradores</h2>
-            <p class="text-sm text-stone-500 mt-0.5">{{ drafts|length }} draft{{ drafts|length|pluralize }}</p>
+            <p class="text-sm text-stone-500 mt-0.5">{{ drafts|length }} borrador{{ drafts|length|pluralize:"es" }}</p>
         </div>
         <a href="{% url 'composer:compose' workspace_id=workspace.id %}"
            class="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-orange-500 rounded-full shadow-[0_4px_14px_rgba(37, 99, 235,0.28)] hover:bg-orange-600 hover:shadow-[0_6px_20px_rgba(37, 99, 235,0.35)] hover:-translate-y-px transition-all duration-150">
@@ -34,7 +34,7 @@
                             {{ draft.updated_at|timesince }} ago
                         </span>
                         {% if draft.author %}
-                        <span class="text-xs text-stone-400">by {{ draft.author.display_name }}</span>
+                        <span class="text-xs text-stone-400">por {{ draft.author.display_name }}</span>
                         {% endif %}
                         {% if draft.proposed_publish_at %}
                         <span class="inline-flex items-center gap-1 text-xs font-medium text-orange-600 bg-orange-50 px-2 py-0.5 rounded-full" title="Horario de publicación propuesto">

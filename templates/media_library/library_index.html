@@ -1,7 +1,7 @@
 {% extends "layouts/workspace_settings.html" %}
 {% load static %}
 
-{% block title %}Media Library - {{ workspace.name }}{% endblock %}
+{% block title %}Biblioteca de medios - {{ workspace.name }}{% endblock %}
 
 {% block extra_head %}
 <style>
@@ -96,7 +96,7 @@
 </style>
 {% endblock %}
 
-{% block page_title %}Media Library{% endblock %}
+{% block page_title %}Biblioteca de medios{% endblock %}
 
 {% block content %}
 <div x-data="{ ...mediaLibrary(), folderSidebarOpen: false }" class="flex flex-1 min-h-0 -m-3 sm:-m-4 lg:-m-6 -mb-3 sm:-mb-4 lg:-mb-6">
@@ -387,7 +387,7 @@ function mediaLibrary() {
             this.uploadQueue[index].progress = 100;
           } else {
             this.uploadQueue[index].status = 'error';
-            this.uploadQueue[index].error = 'Upload failed';
+            this.uploadQueue[index].error = 'No se pudo subir';
           }
           if (completed === total) {
             setTimeout(() => {
@@ -401,7 +401,7 @@ function mediaLibrary() {
         xhr.addEventListener('error', () => {
           completed++;
           this.uploadQueue[index].status = 'error';
-          this.uploadQueue[index].error = 'Network error';
+          this.uploadQueue[index].error = 'Error de conexión';
           if (completed === total) {
             setTimeout(() => {
               this.uploading = false;

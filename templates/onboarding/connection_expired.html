@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Link Expired{% endblock %}
+{% block title %}Enlace vencido{% endblock %}
 
 {% block auth_content %}
 <div style="width: 100%; max-width: 440px; padding: 0 16px; text-align: center;">
@@ -26,7 +26,7 @@
         color: var(--text-primary);
         letter-spacing: -0.015em;
         margin-bottom: 8px;
-    ">{% if is_revoked %}This link has been revoked{% else %}This link has expired{% endif %}</h1>
+    ">{% if is_revoked %}Este enlace fue revocado{% else %}Este enlace venció{% endif %}</h1>
 
     <p style="
         font-size: 0.9375rem;
@@ -37,9 +37,9 @@
         {% if error %}
             {{ error }}
         {% elif org_name %}
-            Please contact <strong style="color: var(--text-primary);">{{ org_name }}</strong> to request a new connection link.
+            Contacta a <strong style="color: var(--text-primary);">{{ org_name }}</strong> para pedir un nuevo enlace de conexión.
         {% else %}
-            Please contact your agency to request a new connection link.
+            Contacta a tu agencia para pedir un nuevo enlace de conexión.
         {% endif %}
     </p>
 

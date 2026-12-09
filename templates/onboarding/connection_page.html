@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Connect your accounts - {{ org.name }}{% endblock %}
+{% block title %}Conecta tus cuentas - {{ org.name }}{% endblock %}
 
 {% block auth_content %}
 <div style="width: 100%; max-width: 640px; padding: 0 16px;">
@@ -101,15 +101,15 @@
                 <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-top: 1px;">
                     {% if value == 'facebook' %}Pages &amp; Groups
                     {% elif value == 'instagram' %}Business &amp; Creator
-                    {% elif value == 'linkedin_personal' %}Personal profile
-                    {% elif value == 'linkedin_company' %}Company pages
-                    {% elif value == 'tiktok' %}Video content
+                    {% elif value == 'linkedin_personal' %}Perfil personal
+                    {% elif value == 'linkedin_company' %}Páginas de empresa
+                    {% elif value == 'tiktok' %}Contenido en video
                     {% elif value == 'youtube' %}Videos &amp; Shorts
                     {% elif value == 'pinterest' %}Pins &amp; Boards
                     {% elif value == 'threads' %}Text &amp; Media
                     {% elif value == 'bluesky' %}AT Protocol
-                    {% elif value == 'google_business' %}Local posts
-                    {% elif value == 'mastodon' %}Federated social
+                    {% elif value == 'google_business' %}Publicaciones locales
+                    {% elif value == 'mastodon' %}Red social federada
                     {% endif %}
                 </div>
             </div>
@@ -307,7 +307,7 @@
         font-size: 0.8125rem; color: var(--success-700); font-weight: 500;
     ">
         <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-        {{ connected_accounts|length }} account{{ connected_accounts|length|pluralize }} connected
+        {{ connected_accounts|length }} cuenta{{ connected_accounts|length|pluralize }} conectada{{ connected_accounts|length|pluralize }}
     </div>
     {% endif %}
 
@@ -337,7 +337,7 @@
             ¿Necesitas ayuda? Contacta a <strong style="color: var(--text-tertiary);">{{ org.name }}</strong>
         </p>
         <p style="font-size: 0.6875rem; color: var(--text-ghost); margin-top: 4px;">
-            This link expires {{ link.expires_at|date:"M j, Y" }}
+            Este enlace vence el {{ link.expires_at|date:"j/m/Y" }}
         </p>
     </div>
 </div>

@@ -3,7 +3,7 @@
     <div style="display: flex; flex-direction: column; gap: 10px;">
         <div>
             <div style="font-size: 0.75rem; font-weight: 600; color: var(--text-secondary);">{{ label }}</div>
-            {% if derived.estimated %}<div class="a-calc-note" style="margin-top: 2px;">{% if derived.averaged %}Daily average, estimated{% else %}Estimated{% endif %} by Canvas Social Manager from per-{{ content_noun }} counts</div>
+            {% if derived.estimated %}<div class="a-calc-note" style="margin-top: 2px;">{% if derived.averaged %}Promedio diario, estimado{% else %}Estimado{% endif %} por Canvas Social Manager a partir de los datos de cada publicación</div>
             {% elif derived.averaged %}<div class="a-calc-note" style="margin-top: 2px;">Promedio diario · calculado por Canvas Social Manager</div>{% endif %}
         </div>
         <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 8px;">

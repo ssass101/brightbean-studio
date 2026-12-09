@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Publish - {{ workspace.name }} - Canvas Social Manager{% endblock %}
+{% block title %}Publicar - {{ workspace.name }} - Canvas Social Manager{% endblock %}
 
 {% block page_header %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4 lg:mb-[25px]">
@@ -566,17 +566,17 @@ ticked (see the `sel` Alpine store).{% endcomment %}
                 <svg x-show="confirmAction === 'delete'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 <svg x-show="confirmAction === 'publish'" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
             </div>
-            <h3 class="text-base font-bold text-stone-900" x-text="confirmAction === 'delete' ? 'Delete posts?' : 'Publish now?'"></h3>
+            <h3 class="text-base font-bold text-stone-900" x-text="confirmAction === 'delete' ? '¿Eliminar publicaciones?' : '¿Publicar ahora?'"></h3>
             <p class="text-sm text-stone-500 mt-1 leading-relaxed"
                x-text="confirmAction === 'delete'
-                   ? ('Permanently delete ' + $store.sel.count + ' selected post' + ($store.sel.count === 1 ? '' : 's') + '. This can\'t be undone.')
-                   : ('Publish ' + $store.sel.count + ' selected post' + ($store.sel.count === 1 ? '' : 's') + ' now — they go out on their platforms shortly.')"></p>
+                   ? ('Se eliminará' + ($store.sel.count === 1 ? '' : 'n') + ' de forma permanente ' + $store.sel.count + ' publicaci' + ($store.sel.count === 1 ? 'ón seleccionada' : 'ones seleccionadas') + '. Esta acción no se puede deshacer.')
+                   : ('Se publicará' + ($store.sel.count === 1 ? '' : 'n') + ' ahora ' + $store.sel.count + ' publicaci' + ($store.sel.count === 1 ? 'ón seleccionada' : 'ones seleccionadas') + '; saldrán en sus plataformas en unos instantes.')"></p>
             <div class="flex gap-2 mt-5">
                 <button @click="confirmAction = null" class="flex-1 px-4 py-2 text-sm font-semibold rounded-full border border-stone-200 text-stone-600 hover:bg-stone-50 transition-colors">Cancelar</button>
                 <button @click="exec(confirmAction)" :disabled="busy"
                         :class="confirmAction === 'delete' ? 'bg-red-500 hover:bg-red-600' : 'bg-emerald-500 hover:bg-emerald-600'"
                         class="flex-1 px-4 py-2 text-sm font-semibold rounded-full text-white transition-colors disabled:opacity-50"
-                        x-text="confirmAction === 'delete' ? 'Delete' : 'Publish'"></button>
+                        x-text="confirmAction === 'delete' ? 'Eliminar' : 'Publicar'"></button>
             </div>
         </div>
     </div>
@@ -636,7 +636,7 @@ function bulkBar() {
                 if (!res.ok) {
                     // e.g. the publish_directly gate. Keep the selection so the
                     // user can retry with an action they are allowed to take.
-                    bbFailureToast(res, 'Could not complete that action.');
+                    bbFailureToast(res, 'No se pudo completar esa acción.');
                     return;
                 }
                 store.clear();

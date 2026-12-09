@@ -51,7 +51,7 @@
     <!-- Reply form -->
     <div x-show="mode === 'reply'" x-transition>
         {% if not reply_eligibility.can_send %}
-        <p class="mb-2 text-xs text-amber-800">{{ reply_eligibility.reason }} You can still save a draft.</p>
+        <p class="mb-2 text-xs text-amber-800">{{ reply_eligibility.reason }} Igual puedes guardar un borrador.</p>
         {% elif reply_eligibility.human_agent %}
         <p class="mb-2 text-xs text-amber-800">Respuesta de soporte humano: revisa el mensaje antes de enviarlo. Esta respuesta usa el acceso de Agente Humano de siete días aprobado para tu app.</p>
         {% endif %}
@@ -67,7 +67,7 @@
                       class="w-full px-3 py-2 text-[13px] bg-white border border-stone-200 rounded-lg resize-none focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 transition-all"
                       required></textarea>
             <div class="flex {% if message.social_account.platform == 'youtube' %}flex-col sm:flex-row gap-2{% endif %} items-center justify-between mt-2">
-                <p class="text-[10px] text-stone-400">Reply will be posted on {% if message.social_account.platform == "youtube" %}YouTube{% else %}{{ message.social_account.get_platform_display|default:message.social_account.platform|title }}{% endif %}</p>
+                <p class="text-[10px] text-stone-400">La respuesta se publicará en {% if message.social_account.platform == "youtube" %}YouTube{% else %}{{ message.social_account.get_platform_display|default:message.social_account.platform|title }}{% endif %}</p>
                 <div class="flex items-center gap-2">
                     <button type="button"
                             hx-post="{% url 'inbox:save_reply_draft' workspace_id=workspace.id message_id=message.id %}"

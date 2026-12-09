@@ -39,10 +39,10 @@
 
     <div class="flex items-center justify-between mb-3">
         <div class="text-sm text-stone-500">
-            {{ total_event_count }} recent events
+            {{ total_event_count }} eventos recientes
         </div>
         <div class="text-xs text-stone-400">
-            {% if last_refreshed_at %}Last refreshed {{ last_refreshed_at|timesince }} ago{% endif %}
+            {% if last_refreshed_at %}Actualizado hace {{ last_refreshed_at|timesince }}{% endif %}
         </div>
     </div>
 

@@ -697,7 +697,7 @@ AI_MODEL = env("AI_MODEL", default="claude-opus-5-5")
 MCP_OAUTH_ISSUER_URL = env("MCP_OAUTH_ISSUER_URL", default=APP_URL).rstrip("/")
 
 OAUTH2_PROVIDER = {
-    "SCOPES": {"mcp": "Call Canvas Social Manager MCP tools on your behalf"},
+    "SCOPES": {"mcp": "Usar las herramientas MCP de Canvas Social Manager en tu nombre"},
     "DEFAULT_SCOPES": ["mcp"],
     "PKCE_REQUIRED": True,
     # Restrict ``code_challenge_method`` to ``S256``. django-oauth-toolkit

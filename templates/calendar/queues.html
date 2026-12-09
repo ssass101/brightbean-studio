@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Queues - {{ workspace.name }} - Canvas Social Manager{% endblock %}
+{% block title %}Colas - {{ workspace.name }} - Canvas Social Manager{% endblock %}
 
 {% block page_header %}
 <div class="flex items-center justify-between mb-6">
@@ -98,7 +98,7 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
-                        <span class="text-xs text-stone-400">{{ queue.entries.count }} post{{ queue.entries.count|pluralize }}</span>
+                        <span class="text-xs text-stone-400">{{ queue.entries.count }} publicaci{{ queue.entries.count|pluralize:"ón,ones" }}</span>
                         <a href="{% url 'calendar:queue_detail' workspace_id=workspace.id queue_id=queue.id %}"
                            class="text-xs font-semibold py-1.5 px-3 rounded-full border border-stone-200 hover:border-stone-300 text-stone-600 hover:text-stone-800 transition-colors">
                             Ver

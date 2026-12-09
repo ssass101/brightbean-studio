@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block page_title %}Connect Social Account{% endblock %}
+{% block page_title %}Conectar cuenta social{% endblock %}
 {% block content %}
 <div class="max-w-4xl">
     <!-- Header -->
@@ -47,19 +47,19 @@
                 <div class="flex-1 min-w-0">
                     <h3 class="text-sm font-semibold text-stone-900">{{ label }}</h3>
                     <p class="text-xs text-stone-400 mt-0.5">
-                        {% if value == 'facebook' %}Your Pages &amp; Groups
-                        {% elif value == 'instagram' %}For accounts linked to a Facebook Page
-                        {% elif value == 'instagram_login' %}Sign in with Instagram &middot; no Facebook needed
-                        {% elif value == 'linkedin_personal' %}Personal profile
-                        {% elif value == 'linkedin_company' %}Company pages
-                        {% elif value == 'tiktok' %}Video content
-                        {% elif value == 'youtube' %}Videos &amp; Shorts
-                        {% elif value == 'pinterest' %}Pins &amp; Boards
-                        {% elif value == 'threads' %}Text &amp; Media
+                        {% if value == 'facebook' %}Tus páginas y grupos
+                        {% elif value == 'instagram' %}Para cuentas vinculadas a una página de Facebook
+                        {% elif value == 'instagram_login' %}Inicia sesión con Instagram &middot; sin necesidad de Facebook
+                        {% elif value == 'linkedin_personal' %}Perfil personal
+                        {% elif value == 'linkedin_company' %}Páginas de empresa
+                        {% elif value == 'tiktok' %}Contenido en video
+                        {% elif value == 'youtube' %}Videos y Shorts
+                        {% elif value == 'pinterest' %}Pines y tableros
+                        {% elif value == 'threads' %}Texto y multimedia
                         {% elif value == 'bluesky' %}AT Protocol
-                        {% elif value == 'google_business' %}Local posts
-                        {% elif value == 'mastodon' %}Federated social
-                        {% elif value == 'devto' %}Articles &amp; posts
+                        {% elif value == 'google_business' %}Publicaciones locales
+                        {% elif value == 'mastodon' %}Red social federada
+                        {% elif value == 'devto' %}Artículos y publicaciones
                         {% endif %}
                     </p>
                 </div>

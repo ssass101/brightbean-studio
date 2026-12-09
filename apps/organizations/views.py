@@ -127,24 +127,24 @@ def _handle_name_update(request, org):
     """
     name = clean_display_name(request.POST.get("name", ""))
     if not name:
-        messages.error(request, "Organization name cannot be empty.")
+        messages.error(request, "El nombre de la organización no puede estar vacío.")
         return
 
     org.name = name
     org.save(update_fields=["name"])
-    messages.success(request, "Organization name updated.")
+    messages.success(request, "Nombre de la organización actualizado.")
 
 
 def _handle_tz_update(request, org):
     """Handle default timezone change."""
     tz = request.POST.get("timezone", "").strip()
     if tz not in available_timezones():
-        messages.error(request, "Invalid timezone.")
+        messages.error(request, "Zona horaria no válida.")
         return
 
     org.default_timezone = tz
     org.save(update_fields=["default_timezone"])
-    messages.success(request, "Default timezone updated.")
+    messages.success(request, "Zona horaria predeterminada actualizada.")
 
 
 @transaction.atomic
@@ -166,7 +166,7 @@ def _handle_org_deletion(request, org):
 
     execute_scheduled_org_deletion(str(org.id), schedule=grace)
 
-    messages.success(request, "Organization scheduled for deletion in 14 days.")
+    messages.success(request, "La organización se eliminará en 14 días.")
     return redirect("organizations:settings")
 
 
@@ -214,7 +214,7 @@ def _handle_cancel_deletion(request, org):
     org.deletion_scheduled_for = None
     org.save(update_fields=["deletion_requested_at", "deletion_scheduled_for"])
     messages.success(
-        request, "Organization deletion cancelled. Reconnect any YouTube channels removed when deletion was requested."
+        request, "Se canceló la eliminación de la organización. Reconecta los canales de YouTube que se quitaron al solicitarla."
     )
 
 

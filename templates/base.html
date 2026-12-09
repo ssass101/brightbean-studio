@@ -770,7 +770,7 @@
                     {% else %}<span class="sidebar-nav-label truncate flex-1 text-stone-400 opacity-60">{{ channel.account_name|default:channel.account_handle }}</span>{% endif %}
                     <form method="post" action="{% url 'social_accounts:reconnect' workspace_id=request.workspace.id account_id=channel.id %}" class="sidebar-nav-label">
                         {% csrf_token %}
-                        <button type="submit" class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold text-blue-700 bg-blue-50 rounded-full hover:bg-blue-100 transition-colors cursor-pointer" title="Reconnect {{ channel.account_name|default:channel.account_handle }}">
+                        <button type="submit" class="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold text-blue-700 bg-blue-50 rounded-full hover:bg-blue-100 transition-colors cursor-pointer" title="Reconectar {{ channel.account_name|default:channel.account_handle }}">
                             Reconectar
                         </button>
                     </form>
@@ -1218,7 +1218,7 @@
                 if (!url) return Promise.resolve(false);
                 var csrfToken = this.getCsrfToken();
                 if (!csrfToken) {
-                    window.alert('Security token missing. Please reload the page.');
+                    window.alert('Falta el token de seguridad. Recarga la página.');
                     return Promise.resolve(false);
                 }
                 var formData = new FormData(formEl);
@@ -1236,7 +1236,7 @@
                         return true;
                     })
                     .catch(() => {
-                        window.alert('Could not save the idea. Please try again.');
+                        window.alert('No se pudo guardar la idea. Inténtalo de nuevo.');
                         return false;
                     });
             },
@@ -1323,7 +1323,7 @@
                 },
 
                 createGroupLabel() {
-                    return this._columnMap[this.createSelectedGroup] || 'Unassigned';
+                    return this._columnMap[this.createSelectedGroup] || 'Sin asignar';
                 },
 
                 toggleCreateTag(tag) {
@@ -1472,7 +1472,7 @@
                             }
                         )
                         .catch(() => {
-                            window.alert('One of the files failed to upload. Please try again.');
+                            window.alert('Uno de los archivos no se pudo subir. Inténtalo de nuevo.');
                         })
                         .finally(() => {
                             this.createMediaUploadCount = Math.max(0, this.createMediaUploadCount - 1);

@@ -1,5 +1,5 @@
 {% extends "client_portal/portal_base.html" %}
-{% block title %}Dashboard - {{ workspace.name }}{% endblock %}
+{% block title %}Inicio - {{ workspace.name }}{% endblock %}
 
 {% block content %}
 <div>
@@ -59,7 +59,7 @@
     <div class="rounded-xl border p-5" style="background: var(--primary-soft); border-color: var(--primary-muted);">
         <div class="flex items-center justify-between">
             <div>
-                <p class="font-semibold text-[0.9375rem]" style="color: var(--brand-800);">You have {{ pending_count }} post{{ pending_count|pluralize }} waiting for review</p>
+                <p class="font-semibold text-[0.9375rem]" style="color: var(--brand-800);">Tienes {{ pending_count }} publicaci{{ pending_count|pluralize:"ón,ones" }} esperando revisión</p>
                 <p class="text-[0.8125rem] mt-0.5" style="color: var(--brand-700);">Revisa y aprueba el contenido antes de publicarlo</p>
             </div>
             <a href="{% url 'client_portal:approval_queue' %}"

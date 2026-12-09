@@ -645,7 +645,7 @@ class CsvImportPublishabilityTests(AccountScopeTestsBase):
         self.assertEqual(tiktok_row.status, PlatformPost.Status.DRAFT)
         self.assertIsNotNone(tiktok_row.scheduled_at)
         self.assertEqual(self._row(self.linkedin).status, PlatformPost.Status.SCHEDULED)
-        self.assertContains(response, "1 TikTok post was kept as draft")
+        self.assertContains(response, "1 publicación de TikTok quedó como borrador")
 
     def test_an_undated_row_is_a_draft_either_way_and_reports_nothing(self):
         session = self.client.session

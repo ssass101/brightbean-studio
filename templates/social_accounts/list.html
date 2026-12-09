@@ -1,5 +1,5 @@
 {% extends "layouts/workspace_settings.html" %}
-{% block page_title %}Social Accounts{% endblock %}
+{% block page_title %}Cuentas sociales{% endblock %}
 {% block content %}
 <div class="max-w-4xl">
     <!-- Header -->
@@ -26,8 +26,8 @@
     <!-- Summary footer -->
     <div class="mt-6 pt-4 border-t border-stone-200">
         <p class="text-xs text-stone-400">
-            {{ accounts|length }} account{{ accounts|length|pluralize }} connected.
-            Health checks run automatically every 6 hours.
+            {{ accounts|length }} cuenta{{ accounts|length|pluralize }} conectada{{ accounts|length|pluralize }}.
+            El estado de las conexiones se revisa automáticamente cada 6 horas.
         </p>
     </div>
 

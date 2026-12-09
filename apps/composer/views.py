@@ -1967,7 +1967,7 @@ def thumbnail_upload(request, workspace_id):
     uploaded_file = request.FILES.get("file")
 
     if not uploaded_file:
-        return JsonResponse({"error": "No file provided"}, status=400)
+        return JsonResponse({"error": "No se envió ningún archivo."}, status=400)
 
     try:
         asset = _store_composer_upload(request, workspace, uploaded_file, images_only=True)
@@ -2793,7 +2793,7 @@ def upload_media(request, workspace_id, post_id=None):
     uploaded_file = request.FILES.get("file")
 
     if not uploaded_file:
-        return JsonResponse({"error": "No file provided"}, status=400)
+        return JsonResponse({"error": "No se envió ningún archivo."}, status=400)
 
     # Authorise the post before anything is stored, so a refused attach can't
     # leave an orphaned asset behind.
@@ -3114,14 +3114,14 @@ def _idea_columns(workspace, tag=None):
     # Ensure default groups exist for this workspace
     if not groups.exists():
         created_groups = {}
-        for name, pos in [("Unassigned", 0), ("To Do", 1), ("In Progress", 2), ("Done", 3)]:
+        for name, pos in [("Sin asignar", 0), ("Por hacer", 1), ("En proceso", 2), ("Listo", 3)]:
             created_groups[name] = IdeaGroup.objects.create(workspace=workspace, name=name, position=pos)
-        # Seed an introductory idea in the Unassigned column
+        # Seed an introductory idea in the first ("Sin asignar") column
         Idea.objects.create(
             workspace=workspace,
-            group=created_groups["Unassigned"],
-            title="This is a place to plan \u270d\ufe0f your content",
-            description="Save your Ideas before converting them into posts. Brainstorm, plan ahead, and keep everything organized in one place.",
+            group=created_groups["Sin asignar"],
+            title="Este es tu espacio para planificar \u270d\ufe0f tu contenido",
+            description="Guarda tus ideas antes de convertirlas en publicaciones. Haz lluvia de ideas, planifica con tiempo y ten todo organizado en un solo lugar.",
             status=Idea.Status.UNASSIGNED,
             position=0,
         )
@@ -3362,7 +3362,7 @@ def idea_upload_media(request, workspace_id):
     workspace = _get_workspace(request, workspace_id)
     uploaded_file = request.FILES.get("file") or request.FILES.get("media")
     if not uploaded_file:
-        return JsonResponse({"error": "No file provided"}, status=400)
+        return JsonResponse({"error": "No se envió ningún archivo."}, status=400)
 
     try:
         asset = _store_composer_upload(request, workspace, uploaded_file)
@@ -3716,7 +3716,7 @@ def idea_group_create(request, workspace_id):
     name = request.POST.get("name", "").strip()
     if not name:
         if _wants_json_response(request):
-            return JsonResponse({"error": "Name is required."}, status=400)
+            return JsonResponse({"error": "El nombre es obligatorio."}, status=400)
         return HttpResponse("Name is required.", status=400)
 
     max_pos = IdeaGroup.objects.for_workspace(workspace.id).aggregate(models.Max("position"))["position__max"] or 0
@@ -3745,7 +3745,7 @@ def idea_group_delete(request, workspace_id, group_id):
 
     if group.ideas.exists():
         if _wants_json_response(request):
-            return JsonResponse({"error": "Column must be empty before deleting."}, status=400)
+            return JsonResponse({"error": "La columna tiene que estar vacía para poder eliminarla."}, status=400)
         return HttpResponse("Column must be empty before deleting.", status=400)
 
     deleted_group_id = str(group.id)

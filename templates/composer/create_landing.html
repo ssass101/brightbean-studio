@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Create - {{ workspace.name }} - Canvas Social Manager{% endblock %}
+{% block title %}Crear - {{ workspace.name }} - Canvas Social Manager{% endblock %}
 
 {% comment %}Header is rendered inside the content block to avoid overlap with the -m-6 layout{% endcomment %}
 
@@ -1210,11 +1210,11 @@ function kanbanBoard() {
         },
 
         createGroupLabel() {
-            return this._columnMap[this.createSelectedGroup] || 'Unassigned';
+            return this._columnMap[this.createSelectedGroup] || 'Sin asignar';
         },
 
         editGroupLabel() {
-            return this._columnMap[this.editSelectedGroup] || 'Unassigned';
+            return this._columnMap[this.editSelectedGroup] || 'Sin asignar';
         },
 
         toggleEditTag(tag) {
@@ -1463,13 +1463,13 @@ function kanbanBoard() {
             if (data && typeof data.error === 'string' && data.error.trim()) return data.error;
             if (data && typeof data.detail === 'string' && data.detail.trim()) return data.detail;
             if (typeof fallback === 'string' && fallback.trim()) return fallback;
-            if (response && response.status === 400) return 'Request validation failed.';
-            return 'Request failed.';
+            if (response && response.status === 400) return 'La solicitud no es válida.';
+            return 'La solicitud falló.';
         },
 
         _requestKanbanMutation(url, options) {
             var csrfToken = this._getCsrfToken();
-            if (!csrfToken) return Promise.reject(new Error('Security token missing. Please reload the page.'));
+            if (!csrfToken) return Promise.reject(new Error('Falta el token de seguridad. Recarga la página.'));
             var opts = options || {};
             var headers = Object.assign(
                 {
@@ -1499,9 +1499,9 @@ function kanbanBoard() {
         },
 
         _submitIdeaMutation(formEl) {
-            if (!formEl) return Promise.reject(new Error('Idea form is missing.'));
+            if (!formEl) return Promise.reject(new Error('No se encontró el formulario de la idea.'));
             var url = formEl.getAttribute('action') || formEl.getAttribute('hx-post');
-            if (!url) return Promise.reject(new Error('Idea form action is missing.'));
+            if (!url) return Promise.reject(new Error('No se encontró la acción del formulario de la idea.'));
             return this._requestKanbanMutation(url, { body: new FormData(formEl) });
         },
 
@@ -1586,7 +1586,7 @@ function kanbanBoard() {
                     var groupId = column.dataset.groupId || '';
                     if (!groupId) return;
                     var label = column.querySelector('.group-label');
-                    map[groupId] = label ? label.textContent.trim() : 'Unassigned';
+                    map[groupId] = label ? label.textContent.trim() : 'Sin asignar';
                 });
             }
             this._columnMap = map;
@@ -1608,7 +1608,7 @@ function kanbanBoard() {
             }
             return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(function(response) {
-                    if (!response.ok) throw new Error('Could not refresh board.');
+                    if (!response.ok) throw new Error('No se pudo actualizar el tablero.');
                     return response.text();
                 })
                 .then((html) => {
@@ -1637,7 +1637,7 @@ function kanbanBoard() {
                     this.closeCreateModal();
                 })
                 .catch((error) => {
-                    window.alert(error && error.message ? error.message : 'Could not save the idea. Please try again.');
+                    window.alert(error && error.message ? error.message : 'No se pudo guardar la idea. Inténtalo de nuevo.');
                     this.refreshBoardHard().catch(function() {});
                 })
                 .finally(() => {
@@ -1660,7 +1660,7 @@ function kanbanBoard() {
                     this.editingIdea = null;
                 })
                 .catch((error) => {
-                    window.alert(error && error.message ? error.message : 'Could not save the idea. Please try again.');
+                    window.alert(error && error.message ? error.message : 'No se pudo guardar la idea. Inténtalo de nuevo.');
                     this.refreshBoardHard().catch(function() {});
                 })
                 .finally(() => {
@@ -1697,7 +1697,7 @@ function kanbanBoard() {
                 })
                 .then((payload) => {
                     if (!payload || !payload.compose_url) {
-                        throw new Error('Could not open the composer for this idea.');
+                        throw new Error('No se pudo abrir el editor para esta idea.');
                     }
                     if (isEdit) {
                         this.editingIdea = null;
@@ -1708,7 +1708,7 @@ function kanbanBoard() {
                     window.location.href = payload.compose_url;
                 })
                 .catch((error) => {
-                    window.alert(error && error.message ? error.message : 'Could not create a post from this idea. Please try again.');
+                    window.alert(error && error.message ? error.message : 'No se pudo crear una publicación a partir de esta idea. Inténtalo de nuevo.');
                     this.refreshBoardHard().catch(function() {});
                 })
                 .finally(() => {
@@ -1718,7 +1718,7 @@ function kanbanBoard() {
         },
 
         _createPostFromIdea(ideaId) {
-            if (!ideaId) return Promise.reject(new Error('Idea is missing.'));
+            if (!ideaId) return Promise.reject(new Error('No se encontró la idea.'));
             return this._requestKanbanMutation('/workspace/{{ workspace.id }}/ideas/' + ideaId + '/create-post/', {})
                 .then((payload) => {
                     if (!payload || !payload.ok || !payload.post_id || !payload.compose_url) {
@@ -1751,7 +1751,7 @@ function kanbanBoard() {
                     this._refreshColumnMeta();
                 })
                 .catch((error) => {
-                    window.alert(error && error.message ? error.message : 'Could not delete the idea. Please try again.');
+                    window.alert(error && error.message ? error.message : 'No se pudo eliminar la idea. Inténtalo de nuevo.');
                     this.refreshBoardHard().catch(function() {});
                 });
         },
@@ -1766,7 +1766,7 @@ function kanbanBoard() {
                     }
                 })
                 .catch((error) => {
-                    window.alert(error && error.message ? error.message : 'Could not create column. Please try again.');
+                    window.alert(error && error.message ? error.message : 'No se pudo crear la columna. Inténtalo de nuevo.');
                     this.refreshBoardHard().catch(function() {});
                 });
         },
@@ -1780,7 +1780,7 @@ function kanbanBoard() {
                     }
                 })
                 .catch((error) => {
-                    window.alert(error && error.message ? error.message : 'Could not delete column. Please try again.');
+                    window.alert(error && error.message ? error.message : 'No se pudo eliminar la columna. Inténtalo de nuevo.');
                     this.refreshBoardHard().catch(function() {});
                 });
         },
@@ -1798,7 +1798,7 @@ function kanbanBoard() {
                     }
                 )
                 .catch(() => {
-                    window.alert('One of the files failed to upload. Please try again.');
+                    window.alert('Uno de los archivos no se pudo subir. Inténtalo de nuevo.');
                 })
                 .finally(() => {
                     if (target === 'edit') this.editMediaUploadCount = Math.max(0, this.editMediaUploadCount - 1);

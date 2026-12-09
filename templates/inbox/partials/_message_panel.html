@@ -87,7 +87,7 @@
                 {% elif attachment.type == 'audio' %}
                 <audio controls preload="none" src="{{ attachment.url }}">Audio adjunto no disponible.</audio>
                 {% else %}
-                <a href="{{ attachment.url }}" target="_blank" rel="noopener noreferrer" class="text-sm underline">Open {{ attachment.type }} attachment</a>
+                <a href="{{ attachment.url }}" target="_blank" rel="noopener noreferrer" class="text-sm underline">Abrir adjunto ({{ attachment.type }})</a>
                 {% endif %}
                 {% if attachment.url %}<p class="text-xs text-stone-500 mt-1">Si el adjunto no está disponible, abre la conversación en Instagram.</p>{% endif %}
             </div>

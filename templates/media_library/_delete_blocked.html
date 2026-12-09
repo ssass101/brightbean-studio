@@ -8,7 +8,7 @@
     <div>
       <h4 class="text-sm font-semibold" style="color: var(--warning-700, #A16207);">No se puede eliminar este archivo</h4>
       <p class="text-xs mt-1" style="color: var(--warning-700, #A16207);">
-        This media is referenced by {{ referencing_posts|length }} scheduled post{{ referencing_posts|pluralize }}. Remove it from those posts first.
+        Este archivo se usa en {{ referencing_posts|length }} publicaci{{ referencing_posts|pluralize:"ón programada,ones programadas" }}. Quítalo de esas publicaciones primero.
       </p>
       {% if referencing_posts %}
       <ul class="mt-2 space-y-1">

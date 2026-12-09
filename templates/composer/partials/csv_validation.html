@@ -15,10 +15,10 @@
             {% if errors %}
             <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200">
                 <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                <span class="text-sm font-semibold text-red-800">{{ errors|length }}{% if has_more_errors %}+{% endif %} error{{ errors|length|pluralize }}</span>
+                <span class="text-sm font-semibold text-red-800">{{ errors|length }}{% if has_more_errors %}+{% endif %} error{{ errors|length|pluralize:"es" }}</span>
             </div>
             {% endif %}
-            <span class="text-xs text-stone-400">{{ total_rows }} total rows</span>
+            <span class="text-xs text-stone-400">{{ total_rows }} filas en total</span>
         </div>
 
         <!-- Errors list -->
@@ -48,9 +48,9 @@
             {% csrf_token %}
             <div class="flex items-center justify-between p-4 bg-stone-50 rounded-lg">
                 <div>
-                    <p class="text-sm font-medium text-stone-800">Ready to import {{ valid_count }} post{{ valid_count|pluralize }}</p>
+                    <p class="text-sm font-medium text-stone-800">Listo para importar {{ valid_count }} publicaci{{ valid_count|pluralize:"ón,ones" }}</p>
                     {% if errors %}
-                    <p class="text-xs text-stone-500 mt-0.5">{{ errors|length }} invalid row{{ errors|length|pluralize }} will be skipped.</p>
+                    <p class="text-xs text-stone-500 mt-0.5">Se omitirá{{ errors|length|pluralize:",n" }} {{ errors|length }} fila{{ errors|length|pluralize }} no válida{{ errors|length|pluralize }}.</p>
                     {% endif %}
                 </div>
                 <button type="submit" class="btn-brand text-sm py-2 px-5">
