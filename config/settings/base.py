@@ -475,7 +475,10 @@ MEDIA_LIBRARY_PRESIGN_EXPIRE = 900  # seconds a presigned direct-upload URL stay
 #   2. ``STORAGE_QUOTA_TIERS[IntelligenceSubscription.plan_slug]``.
 #   3. ``STORAGE_QUOTA_DEFAULT``.
 # See ``apps.media_library.quotas.resolve_storage_quota``.
-STORAGE_QUOTA_ENABLED = env.bool("STORAGE_QUOTA_ENABLED", default=True)
+# Off by default: this deployment pays for its own R2 bucket, and the 5 GB
+# per-organization cap was refusing uploads once all client workspaces
+# together passed it. Set STORAGE_QUOTA_ENABLED=true to bring it back.
+STORAGE_QUOTA_ENABLED = env.bool("STORAGE_QUOTA_ENABLED", default=False)
 STORAGE_QUOTA_TIERS = {
     # plan_slug → bytes. Slugs must match values produced by Intelligence.
     "hobby": 5 * 1024**3,  # 5 GB

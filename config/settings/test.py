@@ -64,3 +64,6 @@ DATABASES = {
         "PORT": env.int("DB_PORT", default=5432),  # noqa: F405
     },
 }
+
+# The quota tests exercise enforcement, which production leaves off by default.
+STORAGE_QUOTA_ENABLED = True
