@@ -146,9 +146,11 @@ Reglas:
 - No inventes precios, promociones, medidas, fechas ni datos que no estén en la pieza, el texto actual o el contexto de la marca.
 - Español rioplatense, salvo que la marca escriba distinto. Respetá el largo y el formato de cada red indicada."""
 
-VIDEO_FRAMES = 6
+# 16 frames at 576px wide: a 9:16 reel frame is 576x1024, about 790 image
+# tokens, so one video costs ~12.6k input tokens (6 frames at 768px was ~8.4k).
+VIDEO_FRAMES = 16
 VIDEO_MAX_BYTES = 300 * 1024 * 1024
-FRAME_WIDTH = 768
+FRAME_WIDTH = 576
 
 
 @dataclass
