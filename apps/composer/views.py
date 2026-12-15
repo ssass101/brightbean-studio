@@ -259,6 +259,19 @@ def _apply_cover_asset(request, extra, acc_id, workspace):
         extra.pop("thumbnail_asset_id", None)
 
 
+def _pending_assets_in_order(pending_ids, workspace):
+    """Pending assets in the order the user loaded (or reordered) them.
+
+    ``MediaAsset`` orders by ``-created_at`` by default, so a plain
+    ``filter(id__in=...)`` returns the newest first and the carousel preview
+    came out reversed. The session list is the source of truth for order.
+    """
+    from apps.media_library.models import MediaAsset as _MediaAsset
+
+    by_id = {str(a.id): a for a in _MediaAsset.objects.filter(id__in=pending_ids, workspace=workspace)}
+    return [by_id[str(i)] for i in pending_ids if str(i) in by_id]
+
+
 def _attach_pending_session_media(request, post, workspace):
     """Attach media uploaded for a brand-new post (held in the session) to the Post.
 
@@ -1852,7 +1865,7 @@ def preview(request, workspace_id):
         session_key = f"pending_media_{workspace.id}"
         pending_ids = request.session.get(session_key, [])
         if pending_ids:
-            for asset in MediaAsset.objects.filter(id__in=pending_ids, workspace=workspace):
+            for asset in _pending_assets_in_order(pending_ids, workspace):
                 media_items.append(
                     {
                         "url": asset.file.url if asset.file else "",
@@ -2991,7 +3004,7 @@ def remove_pending_media(request, workspace_id, asset_id):
             delete_asset(asset)
 
     # Return updated pending list
-    pending_assets = MediaAsset.objects.filter(id__in=pending, workspace=workspace)
+    pending_assets = _pending_assets_in_order(pending, workspace)
     response = render(
         request,
         "composer/partials/media_list_pending.html",

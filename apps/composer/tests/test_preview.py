@@ -66,3 +66,33 @@ class ComposerPreviewTests(ComposerTestCase):
         )
 
         self.assertEqual(response.status_code, 405)
+
+    def test_preview_shows_pending_carousel_in_upload_order(self):
+        """MediaAsset orders newest first; the carousel must follow the session order."""
+        from apps.media_library.models import MediaAsset
+
+        assets = [
+            MediaAsset.objects.create(
+                organization=self.workspace.organization,
+                workspace=self.workspace,
+                uploaded_by=self.user,
+                file=f"test/slide-{n}.jpg",
+                filename=f"slide-{n}.jpg",
+                media_type=MediaAsset.MediaType.IMAGE,
+                mime_type="image/jpeg",
+            )
+            for n in range(1, 4)
+        ]
+        request = self.factory.post(
+            self.preview_url, {"caption": "Carrusel", "selected_accounts": str(self.account.id)}
+        )
+        request.user = self.user
+        request.workspace_membership = WorkspaceMembership.objects.get(user=self.user, workspace=self.workspace)
+        SessionMiddleware(lambda req: None).process_request(request)
+        request.session[f"pending_media_{self.workspace.id}"] = [str(a.id) for a in assets]
+        request.session.save()
+
+        content = preview(request, self.workspace.id).content.decode()
+
+        positions = [content.index(f"slide-{n}.jpg") for n in range(1, 4)]
+        self.assertEqual(positions, sorted(positions))
