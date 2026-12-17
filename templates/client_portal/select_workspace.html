@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elegí una cuenta</title>
+    <link rel="icon" href="{% static 'favicon/favicon.ico' %}" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="{% static 'favicon/favicon.svg' %}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{% static 'favicon/apple-touch-icon.png' %}">
+    <link rel="stylesheet" href="{% static 'css/dist/styles.css' %}">
+</head>
+<body class="min-h-screen" style="background: var(--surface-1); font-family: var(--font-body); color: var(--text-primary);">
+    <header class="border-b" style="background: var(--surface-0); border-color: var(--border);">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
+            <span class="font-bold text-[0.9375rem] tracking-tight">Portal de aprobación</span>
+            <a href="{% url 'accounts:logout' %}"
+               class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full transition-colors hover:bg-black/[0.04]"
+               style="color: var(--text-tertiary);">Cerrar sesión</a>
+        </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 py-10">
+        <h1 class="text-2xl font-bold tracking-tight">Elegí una cuenta</h1>
+        <p class="mt-1 text-[0.9375rem]" style="color: var(--text-secondary);">
+            Aprobás publicaciones de {{ items|length }} cuentas.
+            {% if total_pending %}Tenés {{ total_pending }} pendiente{{ total_pending|pluralize }} en total.{% else %}No tenés nada pendiente por ahora.{% endif %}
+        </p>
+
+        <ul class="mt-6 grid gap-3 sm:grid-cols-2">
+            {% for item in items %}
+            {% with ws=item.workspace %}
+            <li>
+                <form method="post" action="{% url 'client_portal:switch_workspace' ws.id %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="w-full text-left flex items-center gap-4 p-4 rounded-xl border transition-shadow hover:shadow-md"
+                            style="background: var(--surface-0); border-color: {% if item.is_current %}var(--primary){% else %}var(--border){% endif %};">
+                        {% if ws.icon %}
+                        <img src="{{ ws.icon.url }}" alt="" class="w-12 h-12 rounded-lg object-cover flex-shrink-0">
+                        {% else %}
+                        <div class="w-12 h-12 rounded-lg flex items-center justify-center text-white text-lg font-bold flex-shrink-0"
+                             style="background: {{ ws.primary_color|default:'var(--primary)' }};">
+                            {{ ws.name|make_list|first|upper }}
+                        </div>
+                        {% endif %}
+                        <div class="min-w-0 flex-1">
+                            <div class="font-semibold truncate">{{ ws.name }}</div>
+                            <div class="text-[0.8125rem] mt-0.5" style="color: var(--text-secondary);">
+                                {% if item.pending_count %}
+                                <span class="font-semibold" style="color: var(--primary);">{{ item.pending_count }} para aprobar</span>
+                                {% else %}
+                                Nada pendiente
+                                {% endif %}
+                                {% if item.is_current %} · Cuenta actual{% endif %}
+                            </div>
+                        </div>
+                        <svg class="w-5 h-5 flex-shrink-0" style="color: var(--text-tertiary);" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </form>
+            </li>
+            {% endwith %}
+            {% endfor %}
+        </ul>
+    </main>
+</body>
+</html>

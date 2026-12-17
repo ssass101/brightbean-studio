@@ -15,7 +15,13 @@ from apps.composer.models import Post
 from apps.members.models import WorkspaceMembership
 
 from .decorators import portal_auth_required
-from .services import consume_magic_link, create_portal_session, peek_magic_link
+from .services import (
+    client_workspaces_for,
+    consume_magic_link,
+    create_portal_session,
+    peek_magic_link,
+    pending_counts_by_workspace,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +61,9 @@ def magic_link_entry(request, token):
         if not is_valid:
             return redirect("client_portal:magic_link_expired")
         create_portal_session(request, user, workspace)
+        # Aprobador de varias cuentas: que elija con cuál trabajar.
+        if client_workspaces_for(user).exclude(id=workspace.id).exists():
+            return redirect("client_portal:select_workspace")
         return redirect("client_portal:dashboard")
 
     magic_token = peek_magic_link(token)
@@ -68,6 +77,58 @@ def magic_link_entry(request, token):
             "workspace": magic_token.workspace,
         },
     )
+
+
+def _require_portal_user(request):
+    """True si hay una sesión de portal activa (sin importar el workspace)."""
+    return request.user.is_authenticated and request.session.get("is_portal_session")
+
+
+@require_GET
+def select_workspace(request):
+    """Selector de cuentas para un aprobador que aprueba más de un workspace."""
+    if not _require_portal_user(request):
+        return redirect("client_portal:magic_link_expired")
+
+    workspaces = list(client_workspaces_for(request.user))
+    if not workspaces:
+        return redirect("client_portal:magic_link_expired")
+    if len(workspaces) == 1:
+        request.session["portal_workspace_id"] = str(workspaces[0].id)
+        return redirect("client_portal:dashboard")
+
+    counts = pending_counts_by_workspace([ws.id for ws in workspaces])
+    current_id = request.session.get("portal_workspace_id")
+    items = [
+        {
+            "workspace": ws,
+            "pending_count": counts.get(ws.id, 0),
+            "is_current": str(ws.id) == current_id,
+        }
+        for ws in workspaces
+    ]
+    return render(
+        request,
+        "client_portal/select_workspace.html",
+        {"items": items, "total_pending": sum(counts.values())},
+    )
+
+
+@require_POST
+def switch_workspace(request, account_id):
+    """Cambia la cuenta activa del portal sin pedir otro magic link.
+
+    El parámetro no se llama workspace_id a propósito: ese nombre lo intercepta
+    el middleware de members (403 y cambio de last_workspace_id).
+    """
+    if not _require_portal_user(request):
+        return redirect("client_portal:magic_link_expired")
+
+    workspace = client_workspaces_for(request.user).filter(id=account_id).first()
+    if workspace is None:
+        raise Http404
+    request.session["portal_workspace_id"] = str(workspace.id)
+    return redirect("client_portal:dashboard")
 
 
 def magic_link_expired(request):
@@ -271,7 +332,9 @@ def portal_reject(request, post_id):
         return _portal_error(request, str(e))
 
     if request.htmx:
-        return _portal_response(post.id, "rejected", tone="error", title="Publicación rechazada", body="Se avisó al equipo.")
+        return _portal_response(
+            post.id, "rejected", tone="error", title="Publicación rechazada", body="Se avisó al equipo."
+        )
     return redirect("client_portal:approval_queue")
 
 

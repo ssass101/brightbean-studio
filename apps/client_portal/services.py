@@ -277,3 +277,37 @@ def send_review_request(workspace, client_user):
         raise
     cache.set(cooldown_key, 1, REVIEW_MAIL_COOLDOWN_SECONDS)
     return token
+
+
+def client_workspaces_for(user):
+    """Workspaces (no archivados) donde ``user`` es aprobador (rol CLIENT).
+
+    Un mismo aprobador puede serlo de varias cuentas (p. ej. el de San Eliseo
+    también aprueba Brisas de Brandsen). El portal usa esta lista para mostrarle
+    el selector de cuentas y para validar a cuál puede cambiar.
+    """
+    from apps.workspaces.models import Workspace
+
+    return (
+        Workspace.objects.filter(
+            memberships__user=user,
+            memberships__workspace_role=WorkspaceMembership.WorkspaceRole.CLIENT,
+            is_archived=False,
+        )
+        .distinct()
+        .order_by("name")
+    )
+
+
+def pending_counts_by_workspace(workspace_ids):
+    """{workspace_id: posts pendientes de aprobación del cliente} en una sola consulta."""
+    from django.db.models import Count
+
+    from apps.composer.models import Post
+
+    rows = (
+        Post.objects.filter(workspace_id__in=workspace_ids, platform_posts__status="pending_client")
+        .values("workspace_id")
+        .annotate(n=Count("id", distinct=True))
+    )
+    return {row["workspace_id"]: row["n"] for row in rows}
