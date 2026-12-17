@@ -4,12 +4,13 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.html import escape
 from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.decorators import ratelimit
 
 from apps.members import services as member_services
 from apps.members.decorators import require_workspace_role
-from apps.members.models import Invitation, OrgMembership, WorkspaceMembership
+from apps.members.models import Invitation, WorkspaceMembership
 
 from . import services as portal_services
 from .models import MagicLinkToken
@@ -94,26 +95,26 @@ def invite_client(request, workspace_id):
             status=422,
         )
 
-    workspace_assignments = [
-        {
-            "workspace_id": str(workspace.id),
-            "role": WorkspaceMembership.WorkspaceRole.CLIENT,
-        }
-    ]
-
     try:
-        member_services.create_invitation(
+        outcome, _ = member_services.add_client_to_workspace(
             org=request.org,
+            workspace=workspace,
             email=email,
-            org_role=OrgMembership.OrgRole.MEMBER,
-            workspace_assignments=workspace_assignments,
             invited_by=request.user,
         )
     except ValueError as e:
         return HttpResponse(
-            f'<div class="text-red-600 text-sm p-3">{e}</div>',
+            f'<div class="text-red-600 text-sm p-3">{escape(str(e))}</div>',
             status=422,
         )
+
+    if outcome == "added":
+        # Already in the organization (e.g. approves another brand): they got
+        # access right away and belong in the Clients list, not in pending
+        # invitations, so reload the page to show them there.
+        if request.headers.get("HX-Request"):
+            return HttpResponse(status=200, headers={"HX-Refresh": "true"})
+        return redirect("client_portal_admin:client_list", workspace_id=workspace.id)
 
     if request.headers.get("HX-Request"):
         pending_invites = _get_pending_client_invites(request.org, workspace)

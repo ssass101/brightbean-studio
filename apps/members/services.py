@@ -185,6 +185,88 @@ def create_invitation(org, email, org_role, workspace_assignments, invited_by, *
     return invitation
 
 
+WS_ROLE_LABEL_ES = {
+    WorkspaceMembership.WorkspaceRole.OWNER: "Propietario",
+    WorkspaceMembership.WorkspaceRole.MANAGER: "Administrador",
+    WorkspaceMembership.WorkspaceRole.EDITOR: "Editor",
+    WorkspaceMembership.WorkspaceRole.CONTRIBUTOR: "Colaborador",
+    WorkspaceMembership.WorkspaceRole.CLIENT: "Cliente",
+    WorkspaceMembership.WorkspaceRole.VIEWER: "Lector",
+}
+
+
+def add_client_to_workspace(org, workspace, email, invited_by):
+    """Give a person the CLIENT role in *workspace*, without blocking on the org.
+
+    ``create_invitation`` refuses anyone who is already in the organization,
+    which is right for team invites but wrong for approvers: the same client
+    approves for several brands (one workspace each) of the same agency. Only
+    a duplicate inside *this* workspace is an error.
+
+    Returns ``("added", membership)`` when the person already belongs to the
+    org (they get access right away, no email needed), ``("invited",
+    invitation)`` when a new or pending invitation now covers this workspace.
+
+    Raises:
+        ValueError: if the person is already in this workspace, or for any of
+            the reasons ``create_invitation`` refuses a new invite.
+    """
+    email = email.strip().lower()
+    client_role = WorkspaceMembership.WorkspaceRole.CLIENT
+
+    org_member = (
+        OrgMembership.objects.filter(organization=org, user__email__iexact=email).select_related("user").first()
+    )
+    if org_member:
+        user = org_member.user
+        existing = WorkspaceMembership.objects.filter(user=user, workspace=workspace).first()
+        if existing:
+            if existing.workspace_role == client_role:
+                raise ValueError("Esta persona ya es cliente de este espacio de trabajo.")
+            label = WS_ROLE_LABEL_ES.get(existing.workspace_role, existing.workspace_role)
+            raise ValueError(
+                f"Esta persona ya forma parte de este espacio de trabajo con el rol {label}. "
+                "Cambiale el rol desde Miembros si querés que sea cliente."
+            )
+        membership = WorkspaceMembership.objects.create(user=user, workspace=workspace, workspace_role=client_role)
+        return "added", membership
+
+    # Not in the org yet, but an invitation may be pending (for example, sent
+    # from another brand's settings a minute ago). Extend that invitation
+    # instead of refusing: the same link then opens both workspaces.
+    pending = (
+        Invitation.objects.filter(
+            organization=org,
+            email__iexact=email,
+            accepted_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        )
+        .order_by("-created_at")
+        .first()
+    )
+    if pending:
+        assignments = list(pending.workspace_assignments or [])
+        for a in assignments:
+            if str(a.get("workspace_id")) == str(workspace.id):
+                raise ValueError(
+                    "Esta persona ya tiene una invitación pendiente para este espacio de trabajo. "
+                    "Podés reenviarla desde Invitaciones pendientes."
+                )
+        assignments.append({"workspace_id": str(workspace.id), "role": client_role})
+        pending.workspace_assignments = assignments
+        pending.save(update_fields=["workspace_assignments"])
+        return "invited", pending
+
+    invitation = create_invitation(
+        org=org,
+        email=email,
+        org_role=OrgMembership.OrgRole.MEMBER,
+        workspace_assignments=[{"workspace_id": str(workspace.id), "role": client_role}],
+        invited_by=invited_by,
+    )
+    return "invited", invitation
+
+
 def _recent_send_count(org, email) -> int:
     """How many times this address has been mailed about this org lately.
 
