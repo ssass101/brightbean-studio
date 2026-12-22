@@ -270,6 +270,7 @@
                     <div class="ml-progress-fill" :style="'width: ' + (file.progress || 0) + '%'"></div>
                   </div>
                 </div>
+                <span x-show="file.status === 'saving'" class="text-xs font-semibold" style="color: var(--text-tertiary, #78716C);">Guardando…</span>
                 <span x-show="file.status === 'complete'" class="text-xs font-semibold" style="color: var(--success-500, #22C55E);">Listo</span>
                 <span x-show="file.status === 'error'" class="text-xs font-semibold" style="color: var(--error-500, #EF4444);" x-text="file.error || 'Failed'"></span>
               </div>
@@ -368,17 +369,13 @@ function mediaLibrary() {
 
       this.uploadQueue.forEach((item, index) => {
         const formData = new FormData();
-        formData.append('files', item.file);
         if (this.currentFolder) {
           formData.append('folder_id', this.currentFolder);
         }
 
         const xhr = new XMLHttpRequest();
-        xhr.upload.addEventListener('progress', (e) => {
-          if (e.lengthComputable) {
-            this.uploadQueue[index].progress = Math.round((e.loaded / e.total) * 100);
-          }
-        });
+        const showProgress = (pct) => { this.uploadQueue[index].progress = Math.round(pct * 100); };
+        const showSaving = () => { this.uploadQueue[index].status = 'saving'; };
 
         xhr.addEventListener('load', () => {
           completed++;
@@ -398,21 +395,35 @@ function mediaLibrary() {
           }
         });
 
-        xhr.addEventListener('error', () => {
+        const fail = (message) => {
           completed++;
           this.uploadQueue[index].status = 'error';
-          this.uploadQueue[index].error = 'Error de conexión';
+          this.uploadQueue[index].error = message;
           if (completed === total) {
             setTimeout(() => {
               this.uploading = false;
               htmx.trigger('#asset-grid', 'uploadsComplete');
             }, 800);
           }
-        });
+        };
+        xhr.addEventListener('error', () => fail('Error de conexión'));
 
-        xhr.open('POST', '{% url "media_library:upload" workspace_id=workspace.id %}');
-        xhr.setRequestHeader('X-CSRFToken', csrfToken);
-        xhr.send(formData);
+        const startUrl = '{% url "media_library:direct_upload_start" workspace_id=workspace.id %}';
+        window.directUpload(startUrl, item.file, csrfToken, showProgress).then((uploadId) => {
+          if (uploadId) {
+            formData.append('upload_id', uploadId);
+            showSaving();
+          } else {
+            formData.append('files', item.file);
+            xhr.upload.addEventListener('progress', (e) => {
+              if (e.lengthComputable) showProgress(e.loaded / e.total);
+            });
+            xhr.upload.addEventListener('load', showSaving);
+          }
+          xhr.open('POST', '{% url "media_library:upload" workspace_id=workspace.id %}');
+          xhr.setRequestHeader('X-CSRFToken', csrfToken);
+          xhr.send(formData);
+        }).catch((failure) => fail(failure.status === 0 ? 'Error de conexión' : 'No se pudo subir'));
       });
     },
 

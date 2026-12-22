@@ -981,6 +981,7 @@
 
     <!-- Vendored JS -->
     <script src="{% static 'js/htmx.min.js' %}"></script>
+    <script src="{% static 'js/direct-upload.js' %}"></script>
     <script nonce="{{ request.csp_nonce }}">
         /* Notification bell - Alpine.js component */
         function notificationBell() {
@@ -1244,12 +1245,17 @@
                 var csrfToken = this.getCsrfToken();
                 if (!csrfToken) return Promise.reject(new Error('csrf_missing'));
                 var formData = new FormData();
-                formData.append('file', file);
-                return fetch(uploadUrl, {
-                    method: 'POST',
-                    headers: { 'X-CSRFToken': csrfToken },
-                    body: formData,
-                })
+                var startUrl = '{% url "media_library:direct_upload_start" workspace_id=request.workspace.id %}';
+                return window.directUpload(startUrl, file, csrfToken)
+                    .then(function(uploadId) {
+                        if (uploadId) formData.append('upload_id', uploadId);
+                        else formData.append('file', file);
+                        return fetch(uploadUrl, {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': csrfToken },
+                            body: formData,
+                        });
+                    })
                     .then(function(response) {
                         if (!response.ok) throw new Error('upload_failed');
                         return response.json();

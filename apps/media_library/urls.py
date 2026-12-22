@@ -7,6 +7,7 @@ app_name = "media_library"
 urlpatterns = [
     path("", views.library_index, name="index"),
     path("upload/", views.upload, name="upload"),
+    path("upload/direct/", views.direct_upload_start, name="direct_upload_start"),
     path("search/", views.search, name="search"),
     # Folders
     path("folders/create/", views.folder_create, name="folder_create"),

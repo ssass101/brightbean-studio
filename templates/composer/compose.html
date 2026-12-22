@@ -244,6 +244,11 @@
         z-index: 1;
     }
     .media-thumb .upload-overlay svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3)); }
+    .media-thumb .upload-saving { display: none; margin-top: 2px; color: white; font-size: 9px; font-weight: 600; }
+    .media-thumb .upload-overlay.is-saving { flex-direction: column; }
+    .media-thumb .upload-overlay.is-saving svg { animation: upload-spin 1s linear infinite; }
+    @keyframes upload-spin { to { transform: rotate(360deg); } }
+    .media-thumb .upload-overlay.is-saving .upload-saving { display: block; }
     .media-thumb .upload-progress-ring { transition: stroke-dashoffset 150ms ease; }
     .media-thumb.upload-failed { border-color: #EF4444; }
     .media-thumb.upload-failed .upload-overlay { background: rgba(239,68,68,0.25); }
@@ -3354,6 +3359,7 @@ function composerApp() {
             }
         },
 
+        directUploadUrl: '{% url "media_library:direct_upload_start" workspace_id=workspace.id %}',
         uploadUrl: '{% if post %}{% url "composer:upload_media_post" workspace_id=workspace.id post_id=post.id %}{% else %}{% url "composer:upload_media" workspace_id=workspace.id %}{% endif %}',
 
         handleFileDrop(event) {
@@ -3418,6 +3424,7 @@ function composerApp() {
                                 stroke-dasharray="87.96" stroke-dashoffset="87.96"
                                 stroke-linecap="round" transform="rotate(-90 18 18)"/>
                     </svg>
+                    <span class="upload-saving">Guardando…</span>
                 </div>`;
             mediaList.appendChild(thumb);
 
@@ -3445,7 +3452,6 @@ function composerApp() {
             // Upload with progress tracking
             const self = this;
             const formData = new FormData();
-            formData.append('file', file);
             const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value
                 || document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
 
@@ -3453,12 +3459,15 @@ function composerApp() {
             const ring = thumb.querySelector('.upload-progress-ring');
             const circumference = 87.96;
 
-            xhr.upload.addEventListener('progress', function(e) {
-                if (e.lengthComputable) {
-                    const pct = e.loaded / e.total;
-                    ring.style.strokeDashoffset = circumference * (1 - pct);
-                }
-            });
+            const showProgress = function(pct) {
+                ring.style.strokeDashoffset = circumference * (1 - pct);
+            };
+            // The bytes are sent but the server is still storing them. Leave a
+            // gap in the ring, or its spin would be invisible.
+            const showSaving = function() {
+                showProgress(0.75);
+                thumb.querySelector('.upload-overlay')?.classList.add('is-saving');
+            };
 
             xhr.addEventListener('load', function() {
                 self.isUploading = false;
@@ -3493,9 +3502,25 @@ function composerApp() {
                 self._processQueue();
             });
 
-            xhr.open('POST', this.uploadUrl);
-            xhr.setRequestHeader('X-CSRFToken', csrfToken);
-            xhr.send(formData);
+            window.directUpload(this.directUploadUrl, file, csrfToken, showProgress).then(function(uploadId) {
+                if (uploadId) {
+                    formData.append('upload_id', uploadId);
+                    showSaving();
+                } else {
+                    formData.append('file', file);
+                    xhr.upload.addEventListener('progress', function(e) {
+                        if (e.lengthComputable) showProgress(e.loaded / e.total);
+                    });
+                    xhr.upload.addEventListener('load', showSaving);
+                }
+                xhr.open('POST', self.uploadUrl);
+                xhr.setRequestHeader('X-CSRFToken', csrfToken);
+                xhr.send(formData);
+            }).catch(function(failure) {
+                self.isUploading = false;
+                self._showUploadError(thumb, file, self._uploadErrorMessage(failure, file));
+                self._processQueue();
+            });
         },
 
         // Why the server refused an upload, in words the user can act on.

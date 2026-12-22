@@ -2757,6 +2757,31 @@ class _UploadRejectedError(Exception):
         self.status = status
 
 
+def _finalize_composer_upload(request, workspace, upload_id):
+    """Register a video the browser already sent to the bucket.
+
+    Same permission and errors as :func:`_store_composer_upload`.
+    """
+    from apps.media_library.quotas import StorageQuotaExceededError
+    from apps.media_library.services import DirectUploadError, finalize_browser_upload
+    from apps.media_library.tasks import process_media_asset
+
+    if not membership_permissions(request).get("upload_media", False):
+        raise PermissionDenied("Permission denied: upload_media")
+
+    try:
+        asset = finalize_browser_upload(upload_id=upload_id, workspace=workspace, user=request.user)
+    except DirectUploadError as exc:
+        raise _UploadRejectedError(str(exc)) from exc
+    except ValidationError as exc:
+        raise _UploadRejectedError(" ".join(exc.messages)) from exc
+    except StorageQuotaExceededError as exc:
+        raise _UploadRejectedError("Storage quota exceeded.", status=413) from exc
+
+    process_media_asset(str(asset.id))
+    return asset
+
+
 def _store_composer_upload(request, workspace, uploaded_file, *, images_only=False):
     """Store a composer or idea upload through the media library's own validation.
 
@@ -2804,8 +2829,9 @@ def upload_media(request, workspace_id, post_id=None):
     """Upload a file directly from the composer and optionally attach to a post."""
     workspace = _get_workspace(request, workspace_id)
     uploaded_file = request.FILES.get("file")
+    upload_id = request.POST.get("upload_id")
 
-    if not uploaded_file:
+    if not uploaded_file and not upload_id:
         return JsonResponse({"error": "No se envió ningún archivo."}, status=400)
 
     # Authorise the post before anything is stored, so a refused attach can't
@@ -2816,7 +2842,10 @@ def upload_media(request, workspace_id, post_id=None):
         require_post_edit(request, post)
 
     try:
-        asset = _store_composer_upload(request, workspace, uploaded_file)
+        if upload_id:
+            asset = _finalize_composer_upload(request, workspace, upload_id)
+        else:
+            asset = _store_composer_upload(request, workspace, uploaded_file)
     except _UploadRejectedError as exc:
         return JsonResponse({"error": str(exc)}, status=exc.status)
 
@@ -3375,11 +3404,15 @@ def idea_upload_media(request, workspace_id):
     """Upload media for Idea modals and return an asset id for reliable save binding."""
     workspace = _get_workspace(request, workspace_id)
     uploaded_file = request.FILES.get("file") or request.FILES.get("media")
-    if not uploaded_file:
+    upload_id = request.POST.get("upload_id")
+    if not uploaded_file and not upload_id:
         return JsonResponse({"error": "No se envió ningún archivo."}, status=400)
 
     try:
-        asset = _store_composer_upload(request, workspace, uploaded_file)
+        if upload_id:
+            asset = _finalize_composer_upload(request, workspace, upload_id)
+        else:
+            asset = _store_composer_upload(request, workspace, uploaded_file)
     except _UploadRejectedError as exc:
         return JsonResponse({"error": str(exc)}, status=exc.status)
     return JsonResponse(

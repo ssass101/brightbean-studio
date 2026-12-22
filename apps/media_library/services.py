@@ -12,7 +12,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -175,6 +175,95 @@ def create_pending_upload(
         expires_at=timezone.now() + timedelta(seconds=expires_in),
     )
     return pending, presigned
+
+
+# Browsers disagree on the MIME type of .avi and .mov files, so the type that
+# gets signed comes from the extension rather than from the client.
+_VIDEO_MIME_BY_EXTENSION = {
+    "mp4": "video/mp4",
+    "mov": "video/quicktime",
+    "avi": "video/x-msvideo",
+    "webm": "video/webm",
+}
+
+
+class DirectUploadError(Exception):
+    """A browser upload that cannot be finalized; the message is shown to the user."""
+
+
+def create_browser_upload(*, organization, workspace, created_by, filename: str, size: int):
+    """Presign a browser-to-bucket PUT for one video and record it.
+
+    Returns ``(pending_upload, presigned_dict)``. Raises ``ValidationError`` for a
+    file that would be refused anyway, before the user spends time sending it.
+    """
+    from .models import PendingUpload
+    from .quotas import enforce_storage_quota
+    from .storage import generate_storage_key, presign_put
+    from .validators import MAX_FILE_SIZES
+
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    content_type = _VIDEO_MIME_BY_EXTENSION.get(extension)
+    if content_type is None:
+        raise ValidationError("Unsupported file type.")
+    max_bytes = int(MAX_FILE_SIZES["video"])
+    if size < 1:
+        raise ValidationError("The file is empty.")
+    if size > max_bytes:
+        raise ValidationError("File too large.")
+    enforce_storage_quota(organization, size)
+
+    storage_key = generate_storage_key(filename)
+    expires_in = settings.MEDIA_LIBRARY_BROWSER_UPLOAD_EXPIRE
+    presigned = presign_put(storage_key, content_type=content_type, size=size, expires_in=expires_in)
+    pending = PendingUpload.objects.create(
+        organization=organization,
+        workspace=workspace,
+        created_by=created_by,
+        storage_key=storage_key,
+        declared_content_type=content_type,
+        declared_filename=filename[-255:],
+        max_bytes=max_bytes,
+        expires_at=timezone.now() + timedelta(seconds=expires_in),
+    )
+    return pending, presigned
+
+
+def finalize_browser_upload(*, upload_id, workspace, user, folder=None):
+    """Turn a finished browser upload into a ``MediaAsset``, once.
+
+    Only the user who started the upload can finish it. The stored bytes are
+    validated by :func:`inspect_uploaded_object`, whose ``ValidationError`` and
+    ``StorageQuotaExceededError`` propagate; anything else is a
+    :class:`DirectUploadError`.
+    """
+    from .models import PendingUpload
+
+    not_found = "La subida no existe o ya venció. Volvé a subir el archivo."
+    try:
+        pending = PendingUpload.objects.get(
+            id=upload_id, workspace=workspace, created_by=user, finalized_at__isnull=True
+        )
+    except (PendingUpload.DoesNotExist, ValidationError, ValueError) as exc:
+        raise DirectUploadError(not_found) from exc
+    if pending.expires_at < timezone.now():
+        raise DirectUploadError(not_found)
+
+    # Outside the row lock: this talks to the bucket.
+    try:
+        inspected = inspect_uploaded_object(pending)
+    except FileNotFoundError as exc:
+        raise DirectUploadError("El archivo no terminó de subirse. Volvé a subirlo.") from exc
+
+    with transaction.atomic():
+        locked = PendingUpload.objects.select_for_update().filter(id=pending.id, finalized_at__isnull=True).first()
+        if locked is None:
+            raise DirectUploadError(not_found)
+        asset = register_uploaded_asset(pending=locked, inspected=inspected, uploaded_by=user, folder=folder)
+        locked.finalized_at = timezone.now()
+        locked.media_asset = asset
+        locked.save(update_fields=["finalized_at", "media_asset"])
+    return asset
 
 
 class _HeadProbe:

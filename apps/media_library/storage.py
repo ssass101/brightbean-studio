@@ -183,6 +183,28 @@ def presign_upload(storage_key: str, *, content_type: str, max_bytes: int, expir
     }
 
 
+def presign_put(storage_key: str, *, content_type: str, size: int, expires_in: int) -> dict:
+    """Presigned PUT for a single object of exactly ``size`` bytes.
+
+    The browser counterpart of :func:`presign_upload`: R2 has no POST Object API,
+    but it does accept a presigned PUT. Content type and length are signed, so
+    the bucket refuses a body that differs from what was declared.
+    """
+    client, bucket = _client_and_bucket()
+    url = client.generate_presigned_url(
+        "put_object",
+        Params={
+            "Bucket": bucket,
+            "Key": _normalize(storage_key),
+            "ContentType": content_type,
+            "ContentLength": int(size),
+        },
+        ExpiresIn=int(expires_in),
+        HttpMethod="PUT",
+    )
+    return {"method": "PUT", "url": url, "headers": {"Content-Type": content_type}}
+
+
 def head_object_size(storage_key: str) -> int | None:
     """ContentLength of the stored object, or ``None`` if it doesn't exist.
 

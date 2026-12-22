@@ -1,7 +1,9 @@
-"""Two execution slots in one process, with one reserved for publishing.
+"""Three execution slots in one process: publishing, media and everything else.
 
 Keep the queue library's row locks and task lifecycle, but not its shared
-thread pool: two long background jobs could occupy both slots in that pool.
+thread pool: long background jobs could occupy every slot in that pool. Media
+has its own because someone is watching a spinner while it runs, and an
+analytics sync can hold the general slot for half an hour.
 """
 
 import logging
@@ -23,7 +25,16 @@ logger = logging.getLogger(__name__)
 PUBLISHING_TASK_NAMES = frozenset(
     {"apps.publisher.tasks.run_publish_cycle", "apps.publisher.tasks.confirm_pending_publishes"}
 )
-WORKER_EXECUTION_THREADS = 2
+MEDIA_TASK_NAMES = frozenset(
+    {
+        "apps.media_library.tasks.process_media_asset",
+        "apps.media_library.tasks.process_image_edit",
+        "apps.media_library.tasks.process_video_trim",
+    }
+)
+RESERVED_LANES = {"publishing": PUBLISHING_TASK_NAMES, "media": MEDIA_TASK_NAMES}
+LANES = (*RESERVED_LANES, "general")
+WORKER_EXECUTION_THREADS = len(LANES)
 
 # Set when the process receives SIGINT/SIGTERM. In-flight work may read it to
 # cut a long wait short and leave the job retryable, rather than be killed when
@@ -58,10 +69,10 @@ class StudioWorker:
             failed_at__isnull=True,
             task_name__in=list(self.registry._tasks),
         )
-        if lane == "publishing":
-            available = available.filter(task_name__in=PUBLISHING_TASK_NAMES)
+        if lane in RESERVED_LANES:
+            available = available.filter(task_name__in=RESERVED_LANES[lane])
         else:
-            available = available.exclude(task_name__in=PUBLISHING_TASK_NAMES)
+            available = available.exclude(task_name__in=frozenset().union(*RESERVED_LANES.values()))
         available = available.order_by(f"{app_settings.BACKGROUND_TASK_PRIORITY_ORDERING}priority", "run_at", "pk")
         for candidate in available[:5]:
             claimed = candidate.lock(self.worker_name)
@@ -117,19 +128,21 @@ class StudioWorker:
                 self._collect_finished()
                 if self.duration > 0 and time.monotonic() - started >= self.duration:
                     if not self.recycling:
-                        logger.info("Studio worker recycling: draining general work while publishing continues")
+                        logger.info(
+                            "Studio worker recycling: draining general work while publishing and media continue"
+                        )
                     self.recycling = True
 
                 # At the hourly boundary, stop starting general work first.
-                # Keep publishing until that long-running job is done; otherwise
+                # Keep publishing and media until that long-running job is done; otherwise
                 # recycling itself would reintroduce a 30-minute publish delay.
                 general_drained = self.recycling and "general" not in self.active
-                if general_drained and "publishing" not in self.active:
+                if general_drained and not self.active:
                     break
 
                 try:
                     close_old_connections()
-                    for lane in ("publishing", "general"):
+                    for lane in LANES:
                         if self.stop_requested.is_set():
                             break
                         if lane in self.active or (self.recycling and (lane == "general" or general_drained)):

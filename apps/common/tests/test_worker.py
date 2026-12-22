@@ -15,10 +15,11 @@ from django.core.management.base import CommandError
 from django.db import connections
 from django.utils import timezone
 
-from apps.common.worker import PUBLISHING_TASK_NAMES, SHUTDOWN_REQUESTED, StudioWorker
+from apps.common.worker import MEDIA_TASK_NAMES, PUBLISHING_TASK_NAMES, SHUTDOWN_REQUESTED, StudioWorker
 
 pytestmark = pytest.mark.django_db(transaction=True)
 PUBLISH = "apps.publisher.tasks.run_publish_cycle"
+PROCESS_MEDIA = "apps.media_library.tasks.process_media_asset"
 CONFIRM = "apps.publisher.tasks.confirm_pending_publishes"
 
 
@@ -96,6 +97,30 @@ def test_publishing_and_confirmation_run_during_blocked_inbox_and_large_backlog(
     assert "dispatch_delay_seconds=" in caplog.text
     assert "duration_seconds=" in caplog.text
     assert "id=None" not in caplog.text
+
+
+def test_media_runs_while_analytics_blocks_and_while_recycling(registry):
+    blocked = threading.Event()
+    release = threading.Event()
+    processed = [threading.Event(), threading.Event()]
+
+    def analytics():
+        blocked.set()
+        assert release.wait(10)
+
+    queue(registry, "test.analytics", analytics)
+    worker = StudioWorker(registry=registry, duration=0.2, poll_interval=0.01)
+    with running(worker, release) as driver:
+        assert blocked.wait(5)
+        queue(registry, PROCESS_MEDIA, processed[0].set)
+        assert processed[0].wait(5)
+        wait_for(lambda: worker.recycling)
+        queue(registry, PROCESS_MEDIA, processed[1].set)
+        assert processed[1].wait(5)
+        assert not release.is_set()
+        release.set()
+        driver.join(5)
+        assert not driver.is_alive()
 
 
 def test_two_publish_cycles_never_overlap(registry):
@@ -279,6 +304,7 @@ def test_command_installs_and_restores_termination_handlers(registry):
 
     assert "apps.publisher.engine._post_first_comment_task" in tasks._tasks
     assert PUBLISHING_TASK_NAMES.issubset(tasks._tasks)
+    assert MEDIA_TASK_NAMES.issubset(tasks._tasks)
 
 
 @pytest.mark.parametrize("options", [{"duration": -1}, {"sleep": 0}, {"sleep": -1}])

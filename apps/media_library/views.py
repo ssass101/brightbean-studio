@@ -14,14 +14,19 @@ from apps.common.validators import normalize_tags
 from apps.members.decorators import require_org_role, require_permission
 
 from .models import MediaAsset, MediaFolder
+from .quotas import StorageQuotaExceededError
 from .services import (
+    DirectUploadError,
     ProtectedAssetError,
     create_asset,
+    create_browser_upload,
     create_folder,
     create_version,
     delete_asset,
+    finalize_browser_upload,
     restore_version,
 )
+from .storage import is_s3_backend
 from .tasks import process_image_edit, process_media_asset, process_video_trim
 from .validators import get_accepted_file_types
 
@@ -132,11 +137,48 @@ def library_index(request, workspace_id):
 @login_required
 @require_permission("upload_media")
 @require_POST
+def direct_upload_start(request, workspace_id):
+    """Hand the browser a URL to send one video straight to the bucket.
+
+    Railway cuts any request whose body takes over five minutes, so large videos
+    cannot go through this process. The browser PUTs the file and then calls the
+    usual upload route with ``upload_id`` in place of the file. Answers
+    ``{"direct": false}`` when there is no bucket, and the browser falls back to
+    sending the file here.
+    """
+    workspace = _get_workspace_or_404(request, workspace_id)
+    if not is_s3_backend():
+        return JsonResponse({"direct": False})
+
+    try:
+        size = int(request.POST.get("size", ""))
+    except ValueError:
+        return JsonResponse({"error": "Invalid size"}, status=400)
+
+    try:
+        pending, presigned = create_browser_upload(
+            organization=workspace.organization,
+            workspace=workspace,
+            created_by=request.user,
+            filename=request.POST.get("filename", ""),
+            size=size,
+        )
+    except ValidationError as exc:
+        return JsonResponse({"error": " ".join(exc.messages)}, status=400)
+    except StorageQuotaExceededError:
+        return JsonResponse({"error": "Storage quota exceeded."}, status=413)
+    return JsonResponse({"direct": True, "upload_id": str(pending.id), **presigned})
+
+
+@login_required
+@require_permission("upload_media")
+@require_POST
 def upload(request, workspace_id):
     workspace = _get_workspace_or_404(request, workspace_id)
 
+    upload_id = request.POST.get("upload_id")
     files = request.FILES.getlist("files")
-    if not files:
+    if not files and not upload_id:
         return JsonResponse({"error": "No files provided"}, status=400)
 
     max_bulk = getattr(settings, "MEDIA_LIBRARY_MAX_BULK_UPLOAD", 50)
@@ -147,6 +189,18 @@ def upload(request, workspace_id):
     folder = None
     if folder_id:
         folder = get_object_or_404(MediaFolder, pk=folder_id, workspace=workspace)
+
+    if upload_id:
+        try:
+            asset = finalize_browser_upload(upload_id=upload_id, workspace=workspace, user=request.user, folder=folder)
+        except DirectUploadError as exc:
+            return JsonResponse({"error": str(exc)}, status=400)
+        except ValidationError as exc:
+            return JsonResponse({"error": " ".join(exc.messages)}, status=400)
+        except StorageQuotaExceededError:
+            return JsonResponse({"error": "Storage quota exceeded."}, status=413)
+        process_media_asset(str(asset.id))
+        return JsonResponse({"results": [{"id": str(asset.id), "status": "ok"}]})
 
     results = []
     for uploaded_file in files:

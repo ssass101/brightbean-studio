@@ -441,6 +441,11 @@ if STORAGE_BACKEND.lower() == "s3":
         _storage_origin = f"{_parsed.scheme}://{_parsed.hostname}"
         CSP_MEDIA_SRC = (*CSP_MEDIA_SRC, _storage_origin)  # type: ignore[assignment]
         CSP_IMG_SRC = (*CSP_IMG_SRC, _storage_origin)  # type: ignore[assignment]
+    # Videos go from the browser straight to the bucket. Presigned URLs always
+    # use the API endpoint, never the custom domain.
+    if AWS_S3_ENDPOINT_URL:
+        _endpoint = urlparse(AWS_S3_ENDPOINT_URL)
+        CSP_CONNECT_SRC = (*CSP_CONNECT_SRC, f"{_endpoint.scheme}://{_endpoint.netloc}")  # type: ignore[assignment]
 
 # Media Library
 MEDIA_LIBRARY_MAX_IMAGE_SIZE = 20 * 1024 * 1024  # 20MB
@@ -464,6 +469,9 @@ MEDIA_LIBRARY_THUMBNAIL_SIZE = (400, 400)
 MEDIA_LIBRARY_FFMPEG_TIMEOUT = 300  # 5 minutes
 MEDIA_LIBRARY_MAX_CONCURRENT_TRANSCODES = 2
 MEDIA_LIBRARY_PRESIGN_EXPIRE = 900  # seconds a presigned direct-upload URL stays valid
+# Browser uploads get longer than the agent ones: the hourly sweep deletes any
+# upload past its expiry, and 1 GB over a slow home connection takes over an hour.
+MEDIA_LIBRARY_BROWSER_UPLOAD_EXPIRE = 3 * 3600
 
 # Storage quota — bounds the total bytes a single Organization can
 # accumulate in the media library. Without this, an Agent API key with
