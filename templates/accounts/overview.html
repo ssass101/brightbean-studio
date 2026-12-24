@@ -22,7 +22,8 @@
   .ov-hero p{font-size:13px;color:var(--text-secondary);margin:0;line-height:1.5;}
 
   /* Zona de trabajo gris — flex:1 para llenar el resto sin comprimir el hero. */
-  .ov-body{background:var(--neutral-100,#F5F5F4);flex:1 0 auto;}
+  /* El -1px evita una línea fina entre las dos bandas cuando el alto cae en medio píxel. */
+  .ov-body{background:var(--neutral-100,#F5F5F4);flex:1 0 auto;margin-top:-1px;}
   .ov-wrap{max-width:1120px;margin:0 auto;padding:22px 28px 64px;}
 
   .ov-label{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-ghost);margin:0 0 12px;}
@@ -39,9 +40,9 @@
 
   /* KPIs: oscuro (sin contenido) + azul (al día) + neutro */
   .ov-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:40px;}
-  .ov-kpi{padding:18px 20px;border-radius:16px;border:1px solid var(--border-soft,#EEF0F2);background:var(--surface-0);}
-  .ov-kpi .n{font-family:var(--font-display);font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1;color:var(--text-primary);}
-  .ov-kpi .l{font-size:11.5px;color:var(--text-secondary);margin-top:8px;line-height:1.35;max-width:160px;}
+  .ov-kpi{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:16px;border:1px solid var(--border-soft,#EEF0F2);background:var(--surface-0);}
+  .ov-kpi .n{font-family:var(--font-display);font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1;color:var(--text-primary);flex-shrink:0;}
+  .ov-kpi .l{font-size:11.5px;color:var(--text-secondary);line-height:1.35;max-width:160px;min-width:0;}
   .ov-kpi.dark{background:#1E2430;border-color:#1E2430;}
   .ov-kpi.dark .n{color:#fff;}
   .ov-kpi.dark .l{color:#9AA4B2;}
@@ -94,7 +95,7 @@
   .ov-foot{font-size:11.5px;color:var(--text-tertiary);margin-top:28px;line-height:1.5;}
 
   @media (max-width:1023px){.ov-clients{grid-template-columns:repeat(2,1fr);}.ov-kpis{grid-template-columns:repeat(2,1fr);}}
-  @media (max-width:640px){.ov-clients{grid-template-columns:1fr;}.ov-wrap{padding:20px 16px 48px;}.ov-hero-wrap{padding:16px 16px 0;}}
+  @media (max-width:640px){.ov-clients{grid-template-columns:1fr;}.ov-wrap{padding:20px 16px 48px;}.ov-hero-wrap{padding:16px 16px 0;}.ov-kpi{padding:12px 14px;gap:10px;}}
 </style>
 {% endblock %}
 
