@@ -5,32 +5,31 @@
 
 {% block extra_head %}
 <style>
-  /* Dos bandas a ancho completo. El <main> es blanco y tiene padding
-     (p-3 / sm:p-4 / lg:p-6); las bandas lo anulan con margen negativo en los
-     cuatro lados para llegar a los bordes, y reponen su propio padding. */
-  /* flex-shrink:0 — el <main> es flex-col; sin esto el min-height del body
+  /* Dos bandas a ancho completo. El bloque de contenido recorta lo que se sale
+     (overflow), así que en esta página el <main> va sin padding y cada banda
+     pone el suyo. Los avisos (messages) recuperan su margen. */
+  main{padding:0;}
+  main > .mb-4{margin:16px 28px;}
+  /* flex-shrink:0 — el contenedor es flex-col; sin esto el min-height del body
      comprime el hero y corta las efemerides. */
-  .ov-band{margin-left:-0.75rem;margin-right:-0.75rem;padding-left:0.75rem;padding-right:0.75rem;flex-shrink:0;}
-  .ov-hero{margin-top:-0.75rem;padding-top:0.75rem;}
-  @media (min-width:640px){.ov-band{margin-left:-1rem;margin-right:-1rem;padding-left:1rem;padding-right:1rem;}.ov-hero{margin-top:-1rem;padding-top:1rem;}}
-  @media (min-width:1024px){.ov-band{margin-left:-1.5rem;margin-right:-1.5rem;padding-left:1.5rem;padding-right:1.5rem;}.ov-hero{margin-top:-1.5rem;padding-top:1.5rem;}}
+  .ov-band{flex-shrink:0;}
 
   /* Encabezado: título y bajada sobre el mismo gris de la zona de trabajo */
   .ov-hero{background:var(--neutral-100,#F5F5F4);}
-  .ov-hero-wrap{max-width:1120px;margin:0 auto;padding:22px 28px 0;}
+  .ov-hero-wrap{max-width:1584px;margin:0 auto;padding:26px 28px 0;}
   .ov-hero h1{font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0 0 4px;color:var(--text-primary);text-wrap:balance;}
   .ov-hero p{font-size:13px;color:var(--text-secondary);margin:0;line-height:1.5;}
 
   /* Zona de trabajo gris — flex:1 para llenar el resto sin comprimir el hero. */
   /* El -1px evita una línea fina entre las dos bandas cuando el alto cae en medio píxel. */
   .ov-body{background:var(--neutral-100,#F5F5F4);flex:1 0 auto;margin-top:-1px;}
-  .ov-wrap{max-width:1120px;margin:0 auto;padding:22px 28px 64px;}
+  .ov-wrap{max-width:1584px;margin:0 auto;padding:22px 28px 64px;}
 
   .ov-label{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-ghost);margin:0 0 12px;}
 
   /* Próximas fechas: tarjetas claras en la zona gris. Las cercanas (<=7 días) resaltadas en azul. */
-  .ov-dates{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:32px;}
-  .ov-date{flex:1 1 180px;max-width:250px;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--neutral-200,#E7E5E4);border-radius:12px;padding:11px 14px;min-width:0;box-shadow:0 1px 2px rgba(23,20,18,.04);}
+  .ov-dates{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:32px;}
+  .ov-date{flex:1 1 160px;max-width:270px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--neutral-200,#E7E5E4);border-radius:12px;padding:11px 6px 11px 10px;min-width:0;box-shadow:0 1px 2px rgba(23,20,18,.04);}
   .ov-date .em{font-size:18px;line-height:1;flex-shrink:0;}
   .ov-date .bd{min-width:0;line-height:1.3;flex:1;}
   .ov-date .nm{font-size:13px;font-weight:700;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -42,7 +41,7 @@
   .ov-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:40px;}
   .ov-kpi{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:16px;border:1px solid var(--border-soft,#EEF0F2);background:var(--surface-0);}
   .ov-kpi .n{font-family:var(--font-display);font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1;color:var(--text-primary);flex-shrink:0;}
-  .ov-kpi .l{font-size:11.5px;color:var(--text-secondary);line-height:1.35;max-width:160px;min-width:0;}
+  .ov-kpi .l{font-size:11.5px;color:var(--text-secondary);line-height:1.35;max-width:160px;min-width:0;text-wrap:balance;}
   .ov-kpi.dark{background:#1E2430;border-color:#1E2430;}
   .ov-kpi.dark .n{color:#fff;}
   .ov-kpi.dark .l{color:#9AA4B2;}
@@ -95,7 +94,32 @@
   .ov-foot{font-size:11.5px;color:var(--text-tertiary);margin-top:28px;line-height:1.5;}
 
   @media (max-width:1023px){.ov-clients{grid-template-columns:repeat(2,1fr);}.ov-kpis{grid-template-columns:repeat(2,1fr);}}
-  @media (max-width:640px){.ov-clients{grid-template-columns:1fr;}.ov-wrap{padding:20px 16px 48px;}.ov-hero-wrap{padding:16px 16px 0;}.ov-kpi{padding:12px 14px;gap:10px;}}
+  @media (max-width:640px){.ov-clients{grid-template-columns:1fr;}.ov-wrap{padding:20px 16px 48px;}.ov-hero-wrap{padding:20px 16px 0;}main > .mb-4{margin:16px;}.ov-kpi{padding:12px 14px;gap:10px;}}
+
+  /* Pantallas anchas: mismas 3 columnas, con más aire. La separación crece más
+     entre secciones que dentro de cada tarjeta, para que los grupos se lean. */
+  @media (min-width:1680px){
+    .ov-hero-wrap{padding:34px 40px 0;}
+    .ov-hero h1{font-size:26px;margin-bottom:6px;}
+    .ov-hero p{font-size:14px;}
+    .ov-wrap{padding:30px 40px 72px;}
+    .ov-dates{gap:14px;margin-bottom:40px;}
+    .ov-date{padding:14px 16px;gap:12px;}
+    .ov-date .em{font-size:20px;}
+    .ov-date .wh{font-size:12px;}
+    .ov-kpis{gap:20px;margin-bottom:48px;}
+    .ov-kpi{padding:18px 24px;gap:16px;}
+    .ov-kpi .l{font-size:13px;max-width:190px;}
+    .ov-filter-bar{margin:-28px 0 24px;padding:12px 18px;font-size:13px;}
+    .ov-clients-head{margin-bottom:16px;}
+    .ov-clients{gap:24px;}
+    .ov-chead{padding:18px 20px;gap:12px;}
+    .ov-clogo{width:34px;height:34px;}
+    .ov-cname{font-size:15px;}
+    .ov-acct{padding:14px 20px;gap:12px;}
+    .ov-av{width:32px;height:32px;}
+    .ov-ameta{font-size:12px;}
+  }
 </style>
 {% endblock %}
 
