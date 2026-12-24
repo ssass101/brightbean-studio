@@ -23,7 +23,7 @@ from apps.members.models import WorkspaceMembership
 from apps.social_accounts.models import AnalyticsPlatformConfig, SocialAccount
 from apps.workspaces.models import Workspace
 
-from . import services
+from . import references, services
 from .metrics import PLATFORM_COLOR, PLATFORM_PRIMARY
 
 logger = logging.getLogger(__name__)
@@ -252,6 +252,9 @@ def analytics_account(request: HttpRequest, workspace_id, account_id) -> HttpRes
                 account, cards=hero_cards, engagement=engagement, chart=chart, growth=follower_g
             ),
             "chart": chart,
+            "references": references.card_references(
+                account, days, cards=hero_cards, engagement=engagement, bundle=bundle
+            ),
             "reporting_period": bundle.get("reporting_period"),
             # ``null`` for days not reported yet: Chart.js draws those as a gap.
             "chart_series_json": json.dumps([None if v is None else round(v, 4) for v in chart["derived"].series]),

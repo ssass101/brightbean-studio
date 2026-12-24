@@ -8,8 +8,9 @@
             </div>
             <div style="display: flex; align-items: flex-end; gap: 12px;">
                 <span style="font-size: 2.5rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text-primary); line-height: 0.95;">{{ engagement.rate.value|fmt_metric:"percent" }}</span>
-                {% include "analytics/_delta_chip.html" with delta=engagement.rate.delta large=True %}
+                {% if references.has_previous %}{% include "analytics/_delta_chip.html" with delta=engagement.rate.delta large=True %}{% endif %}
             </div>
+            <div style="margin-top: 10px;">{% include "analytics/_reference.html" with ref=references.by_metric|get_item:"engagement" %}</div>
         </div>
         <div>
             {% sparkline engagement.rate.series primary_color 180 40 %}
@@ -25,9 +26,9 @@
             <div style="font-size: 0.6875rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">{{ p.label }}</div>
             <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">
                 <span class="a-mono" style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">{{ p.derived.value|fmt_metric:p.derived.kind }}</span>
-                {% include "analytics/_delta_chip.html" with delta=p.derived.delta %}
+                {% if references.has_previous %}{% include "analytics/_delta_chip.html" with delta=p.derived.delta %}{% endif %}
             </div>
-            {% if p.derived.estimated %}<div class="a-calc-note" style="margin-top: 4px;">Estimado por Canvas Social Manager</div>{% endif %}
+            <div style="margin-top: 4px;">{% include "analytics/_reference.html" with ref=references.by_metric|get_item:p.metric %}</div>
         </div>
         {% endfor %}
     </div>
