@@ -15,25 +15,17 @@
   @media (min-width:640px){.ov-band{margin-left:-1rem;margin-right:-1rem;padding-left:1rem;padding-right:1rem;}.ov-hero{margin-top:-1rem;padding-top:1rem;}}
   @media (min-width:1024px){.ov-band{margin-left:-1.5rem;margin-right:-1.5rem;padding-left:1.5rem;padding-right:1.5rem;}.ov-hero{margin-top:-1.5rem;padding-top:1.5rem;}}
 
-  /* Encabezado azul (marca) */
-  .ov-hero{
-    background:
-      radial-gradient(900px 400px at -5% -40%, rgba(96,165,250,.35), transparent 60%),
-      linear-gradient(135deg, var(--primary) 0%, #1D4ED8 60%, #172C66 130%);
-    color:#fff;
-    position:relative; overflow:hidden;
-  }
-  .ov-hero::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1px);background-size:22px 22px;opacity:.5;pointer-events:none;}
-  .ov-hero-wrap{max-width:1120px;margin:0 auto;padding:26px 28px 24px;position:relative;z-index:1;}
-  .ov-hero h1{font-family:var(--font-display);font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0 0 5px;color:#fff;text-wrap:balance;}
-  .ov-hero p{font-size:13.5px;color:rgba(255,255,255,.82);margin:0;max-width:640px;line-height:1.5;}
+  /* Encabezado: título y bajada sobre el mismo gris de la zona de trabajo */
+  .ov-hero{background:var(--neutral-100,#F5F5F4);}
+  .ov-hero-wrap{max-width:1120px;margin:0 auto;padding:22px 28px 0;}
+  .ov-hero h1{font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:0 0 4px;color:var(--text-primary);text-wrap:balance;}
+  .ov-hero p{font-size:13px;color:var(--text-secondary);margin:0;line-height:1.5;}
 
   /* Zona de trabajo gris — flex:1 para llenar el resto sin comprimir el hero. */
   .ov-body{background:var(--neutral-100,#F5F5F4);flex:1 0 auto;}
-  .ov-wrap{max-width:1120px;margin:0 auto;padding:28px 28px 64px;}
+  .ov-wrap{max-width:1120px;margin:0 auto;padding:22px 28px 64px;}
 
   .ov-label{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-ghost);margin:0 0 12px;}
-  .ov-hero .ov-label{color:rgba(255,255,255,.65);margin:22px 0 12px;}
 
   /* Próximas fechas: tarjetas claras en la zona gris. Las cercanas (<=7 días) resaltadas en azul. */
   .ov-dates{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:32px;}
@@ -102,12 +94,12 @@
   .ov-foot{font-size:11.5px;color:var(--text-tertiary);margin-top:28px;line-height:1.5;}
 
   @media (max-width:1023px){.ov-clients{grid-template-columns:repeat(2,1fr);}.ov-kpis{grid-template-columns:repeat(2,1fr);}}
-  @media (max-width:640px){.ov-clients{grid-template-columns:1fr;}.ov-wrap{padding:24px 16px 48px;}}
+  @media (max-width:640px){.ov-clients{grid-template-columns:1fr;}.ov-wrap{padding:20px 16px 48px;}.ov-hero-wrap{padding:16px 16px 0;}}
 </style>
 {% endblock %}
 
 {% block content %}
-<!-- Header azul compacto (solo título + bajada) -->
+<!-- Encabezado compacto (solo título + bajada) -->
 <div class="ov-band ov-hero">
   <div class="ov-hero-wrap">
     <h1>Resumen de cuentas</h1>
